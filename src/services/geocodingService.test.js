@@ -239,4 +239,28 @@ describe('buscarSugestoesEndereco', () => {
       { descricao: 'Bodocongó', latitude: -7.2166, longitude: -35.9095 },
     ]);
   });
+
+  it('pesquisa em todo o Brasil sem fixar Campina Grande', async () => {
+    fetch.mockResolvedValue(
+      respostaJson([{
+        display_name: 'Avenida Paulista, São Paulo, São Paulo, Brasil',
+        lat: '-23.5614',
+        lon: '-46.6559',
+      }]),
+    );
+
+    const { buscarSugestoesEndereco } = await importarServicoDeRede();
+    const resultados = await buscarSugestoesEndereco('Avenida Paulista');
+    const url = new URL(fetch.mock.calls[0][0]);
+
+    expect(url.searchParams.get('q')).toBe('Avenida Paulista, Brasil');
+    expect(url.searchParams.get('countrycodes')).toBe('br');
+    expect(url.searchParams.get('addressdetails')).toBe('1');
+    expect(url.searchParams.get('q')).not.toContain('Campina Grande');
+    expect(resultados[0]).toEqual({
+      descricao: 'Avenida Paulista, São Paulo, São Paulo, Brasil',
+      latitude: -23.5614,
+      longitude: -46.6559,
+    });
+  });
 });

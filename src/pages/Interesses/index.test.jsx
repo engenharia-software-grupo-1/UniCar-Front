@@ -36,7 +36,6 @@ const INTERESSE = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(window, 'alert').mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -75,7 +74,7 @@ describe('Interesses — lista', () => {
 
     renderPagina();
 
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Eureca fora do ar'));
+    expect(await screen.findByText('Eureca fora do ar')).toBeInTheDocument();
   });
 });
 
@@ -95,7 +94,7 @@ describe('Interesses — remoção', () => {
     await user.click(screen.getByRole('button', { name: 'Remover' }));
 
     await waitFor(() => expect(removerInteresse).toHaveBeenCalledWith(1));
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Alerta removido com sucesso.'));
+    expect(await screen.findByText('Alerta removido com sucesso.')).toBeInTheDocument();
     expect(screen.queryByText('Bodocongó')).not.toBeInTheDocument();
   });
 
@@ -126,7 +125,7 @@ describe('Interesses — remoção', () => {
     await screen.findByText('Remover alerta');
     await user.click(screen.getByRole('button', { name: 'Remover' }));
 
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Alerta não encontrado'));
+    expect(await screen.findByText('Alerta não encontrado')).toBeInTheDocument();
   });
 });
 
@@ -178,7 +177,7 @@ describe('Interesses — criação a partir da navegação', () => {
         destino: { latitude: -7.21, longitude: -35.91 },
       }),
     );
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Alerta criado com sucesso!'));
+    expect(await screen.findByText('Alerta criado com sucesso!')).toBeInTheDocument();
     expect(screen.queryByText('Deseja criar um alerta')).not.toBeInTheDocument();
   });
 
@@ -199,7 +198,7 @@ describe('Interesses — criação a partir da navegação', () => {
     await screen.findByRole('heading', { name: 'Criar alerta' });
     await user.click(screen.getByRole('button', { name: 'Criar alerta' }));
 
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Trajeto inválido.'));
+    expect(await screen.findByText('Trajeto inválido.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Criar alerta' })).toBeInTheDocument();
   });
 });

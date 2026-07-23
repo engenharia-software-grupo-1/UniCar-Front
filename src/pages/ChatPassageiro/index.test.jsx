@@ -126,4 +126,46 @@ describe('ChatPassageiro', () => {
     expect(listarMensagensChat).toHaveBeenCalledTimes(2);
     expect(marcarMensagensComoLidas).toHaveBeenCalledWith(9);
   });
+
+  it('atualiza mensagens ao a aba voltar a ficar visível (visibilitychange)', async () => {
+    listarMensagensChat.mockResolvedValue([]);
+
+    renderPagina();
+    await waitFor(() => expect(listarMensagensChat).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(listarMensagensChat).toHaveBeenCalledTimes(2));
+  });
+
+  it('mescla mensagens novas com as existentes mantendo ordem cronológica', async () => {
+    vi.useFakeTimers();
+    listarMensagensChat
+      .mockResolvedValueOnce([{
+        id: 1,
+        remetenteId: 5,
+        texto: 'Cheguei no ponto B.',
+        lida: true,
+        dataEnvio: '2026-07-19T16:10:00',
+      }])
+      .mockResolvedValueOnce([{
+        id: 2,
+        remetenteId: 5,
+        texto: 'Saindo agora.',
+        lida: false,
+        dataEnvio: '2026-07-19T16:02:00',
+      }]);
+
+    renderPagina();
+    await act(async () => Promise.resolve());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    const textos = screen.getAllByRole('article').map((artigo) => artigo.querySelector('p').textContent);
+    expect(textos).toEqual(['Saindo agora.', 'Cheguei no ponto B.']);
+  });
 });

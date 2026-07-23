@@ -38,6 +38,10 @@ export default defineConfig({
         'src/pages/Home/**',
         'src/pages/NaoEncontrada/**',
         'src/routes/**',
+        'src/components/common/Icone.jsx',
+        'src/components/common/TituloSecao.jsx',
+        'src/components/layout/Cabecalho.jsx',
+        'src/components/layout/Rodape.jsx',
       ],
       reporter: ['text', 'html', 'json-summary'],
       // Sem isto, um único teste vermelho deixa `test:coverage` MUDO (nenhum

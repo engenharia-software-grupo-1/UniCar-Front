@@ -1,10 +1,22 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   round2HalfUp,
   calcularDistanciaKm,
   calcularTetoContribuicao,
   contribuicaoMaxima,
 } from './geocodingService.js';
+
+function respostaJson(body, { ok = true } = {}) {
+  return { ok, json: async () => body };
+}
+
+// Cada teste reimporta o módulo para zerar o estado interno da fila de
+// rate-limit (`ultimaRequisicao`/`filaRequisicoes`) — sem isso, a 1ª chamada
+// de um teste esperaria pela última chamada real do teste anterior.
+async function importarServicoDeRede() {
+  vi.resetModules();
+  return import('./geocodingService.js');
+}
 
 // Coordenadas reais de Campina Grande usadas para conferir contra o backend.
 const BODOCONGO = { latitude: -7.2166, longitude: -35.9095 };
@@ -64,5 +76,167 @@ describe('contribuicaoMaxima — maior múltiplo de 0,50 <= teto', () => {
     expect(contribuicaoMaxima(0.31)).toBe(0);
     expect(contribuicaoMaxima(0.49)).toBe(0);
     expect(contribuicaoMaxima(0)).toBe(0);
+  });
+});
+
+describe('geocodificarEndereco', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('rejeita texto vazio sem chamar a rede', async () => {
+    const { geocodificarEndereco } = await importarServicoDeRede();
+
+    await expect(geocodificarEndereco('   ')).rejects.toThrow(
+      'Informe um endereço para localizar.',
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('busca, normaliza e retorna o primeiro resultado', async () => {
+    fetch.mockResolvedValue(
+      respostaJson([
+        { display_name: 'Bodocongó, Campina Grande - PB', lat: '-7.2166', lon: '-35.9095' },
+      ]),
+    );
+
+    const { geocodificarEndereco } = await importarServicoDeRede();
+    const endereco = await geocodificarEndereco('Bodocongó');
+
+    expect(endereco).toEqual({
+      descricao: 'Bodocongó, Campina Grande - PB',
+      latitude: -7.2166,
+      longitude: -35.9095,
+    });
+  });
+
+  it('usa o cache na segunda busca pelo mesmo texto (ignora maiúsculas)', async () => {
+    fetch.mockResolvedValue(
+      respostaJson([{ display_name: 'UFCG', lat: '-7.2138', lon: '-35.9092' }]),
+    );
+
+    const { geocodificarEndereco } = await importarServicoDeRede();
+    await geocodificarEndereco('ufcg');
+    await geocodificarEndereco('UFCG');
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejeita quando a busca não encontra nenhum endereço', async () => {
+    fetch.mockResolvedValue(respostaJson([]));
+
+    const { geocodificarEndereco } = await importarServicoDeRede();
+
+    await expect(geocodificarEndereco('lugar inexistente')).rejects.toThrow(
+      'Não foi possível localizar “lugar inexistente”. Informe um endereço mais completo.',
+    );
+  });
+
+  it('rejeita quando a API responde com erro', async () => {
+    fetch.mockResolvedValue(respostaJson(null, { ok: false }));
+
+    const { geocodificarEndereco } = await importarServicoDeRede();
+
+    await expect(geocodificarEndereco('Bodocongó')).rejects.toThrow(
+      'O serviço de localização está indisponível. Tente novamente.',
+    );
+  });
+
+  it('rejeita quando a rede falha, preservando a causa', async () => {
+    const erroOriginal = new TypeError('Failed to fetch');
+    fetch.mockRejectedValue(erroOriginal);
+
+    const { geocodificarEndereco } = await importarServicoDeRede();
+
+    await expect(geocodificarEndereco('Bodocongó')).rejects.toThrow(
+      'Não foi possível localizar o endereço. Verifique sua conexão.',
+    );
+  });
+});
+
+describe('descreverEnderecoPorCoordenadas', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('retorna string vazia quando as coordenadas são inválidas, sem chamar a rede', async () => {
+    const { descreverEnderecoPorCoordenadas } = await importarServicoDeRede();
+
+    await expect(descreverEnderecoPorCoordenadas({})).resolves.toBe('');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('retorna o display_name da resposta reversa', async () => {
+    fetch.mockResolvedValue(respostaJson({ display_name: 'Rua do Cajá, Campina Grande' }));
+
+    const { descreverEnderecoPorCoordenadas } = await importarServicoDeRede();
+    const descricao = await descreverEnderecoPorCoordenadas({ latitude: -7.21, longitude: -35.9 });
+
+    expect(descricao).toBe('Rua do Cajá, Campina Grande');
+  });
+
+  it('cai para "" quando a API de reverse geocoding falha', async () => {
+    fetch.mockResolvedValue(respostaJson(null, { ok: false }));
+
+    const { descreverEnderecoPorCoordenadas } = await importarServicoDeRede();
+
+    await expect(
+      descreverEnderecoPorCoordenadas({ latitude: -7.21, longitude: -35.9 }),
+    ).resolves.toBe('');
+  });
+
+  it('cai para "" quando a rede falha (sem lançar)', async () => {
+    fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const { descreverEnderecoPorCoordenadas } = await importarServicoDeRede();
+
+    await expect(
+      descreverEnderecoPorCoordenadas({ latitude: -7.21, longitude: -35.9 }),
+    ).resolves.toBe('');
+  });
+});
+
+describe('buscarSugestoesEndereco', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('não busca com menos de 3 caracteres', async () => {
+    const { buscarSugestoesEndereco } = await importarServicoDeRede();
+
+    await expect(buscarSugestoesEndereco('bo')).resolves.toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('busca até 5 sugestões e descarta resultados sem coordenadas válidas', async () => {
+    fetch.mockResolvedValue(
+      respostaJson([
+        { display_name: 'Bodocongó', lat: '-7.2166', lon: '-35.9095' },
+        { display_name: '', lat: '-7.2', lon: '-35.9' },
+        { display_name: 'Sem coordenada', lat: 'abc', lon: '-35.9' },
+      ]),
+    );
+
+    const { buscarSugestoesEndereco } = await importarServicoDeRede();
+    const sugestoes = await buscarSugestoesEndereco('Bodocongó');
+
+    expect(sugestoes).toEqual([
+      { descricao: 'Bodocongó', latitude: -7.2166, longitude: -35.9095 },
+    ]);
   });
 });

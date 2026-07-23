@@ -133,6 +133,55 @@ describe('listarAvaliacoesRecebidas', () => {
 
     await expect(listarAvaliacoesRecebidas()).rejects.toThrow('Acesso negado');
   });
+
+  it('usa mensagem padrão quando o corpo do erro não é JSON', async () => {
+    comSessao();
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => { throw new SyntaxError('corpo vazio'); },
+    });
+
+    const listarAvaliacoesRecebidas = await importarService();
+
+    await expect(listarAvaliacoesRecebidas()).rejects.toThrow(
+      'Não foi possível carregar as avaliações.',
+    );
+  });
+
+  it('traduz falha de conexão', async () => {
+    comSessao();
+    fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const listarAvaliacoesRecebidas = await importarService();
+
+    await expect(listarAvaliacoesRecebidas()).rejects.toThrow(
+      'Não foi possível conectar ao servidor. Tente novamente.',
+    );
+  });
+
+  it('rejeita quando a resposta não é uma lista reconhecível', async () => {
+    comSessao();
+    fetch.mockResolvedValue(respostaJson({ algoInesperado: true }));
+
+    const listarAvaliacoesRecebidas = await importarService();
+
+    await expect(listarAvaliacoesRecebidas()).rejects.toThrow(
+      'Resposta de avaliações inválida.',
+    );
+  });
+
+  it('modo mock: devolve as avaliações de demonstração sem chamar a rede', async () => {
+    comSessao();
+    vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
+
+    const listarAvaliacoesRecebidas = await importarService();
+    const avaliacoes = await listarAvaliacoesRecebidas();
+
+    expect(avaliacoes).toHaveLength(3);
+    expect(avaliacoes[0]).toMatchObject({ from: 'Mariana', nota: 5 });
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe('criarAvaliacao', () => {
@@ -215,6 +264,17 @@ describe('criarAvaliacao', () => {
     await expect(criarAvaliacao(payload)).rejects.toThrow(
       'Não foi possível conectar ao servidor. Tente novamente.',
     );
+  });
+
+  it('modo mock: devolve um id simulado sem chamar a rede', async () => {
+    comSessao();
+    vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
+
+    const criarAvaliacao = await importarCriarAvaliacao();
+    const resultado = await criarAvaliacao(payload);
+
+    expect(resultado.id).toEqual(expect.any(Number));
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

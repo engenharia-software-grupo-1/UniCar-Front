@@ -203,4 +203,90 @@ describe('AvaliacoesRecebidas — avaliações pendentes', () => {
     expect(await screen.findByText('Avaliação de Marina Souza enviada com sucesso.')).toBeInTheDocument();
     expect(screen.queryByText('Marina Souza')).not.toBeInTheDocument();
   });
+
+  it('lista avaliações pendentes de caronas em que o usuário foi motorista', async () => {
+    listarHistoricoComoMotorista.mockResolvedValue([{
+      id: 55,
+      dataHoraSaida: '2026-05-20T08:00:00',
+      origem: 'UFCG',
+      destino: 'Prata',
+    }]);
+    listarAvaliacoesPendentes.mockResolvedValue([{
+      id: 12,
+      nome: 'Bruno Alves',
+      tipo: 'PASSAGEIRO',
+      fotoUrl: '',
+    }]);
+
+    renderPagina();
+
+    expect(await screen.findByText('Bruno Alves')).toBeInTheDocument();
+    expect(listarAvaliacoesPendentes).toHaveBeenCalledWith(55);
+  });
+
+  it('mantém as pendências do passageiro quando o histórico como motorista falha', async () => {
+    listarHistoricoComoMotorista.mockRejectedValue(new Error('Falha ao buscar histórico'));
+    listarHistoricoComoPassageiro.mockResolvedValue([{
+      id: 8,
+      caronaId: 44,
+      dataHora: '2026-05-28T07:20:00',
+      origem: 'Centenário',
+      destino: 'UFCG • Campus Sede',
+    }]);
+    listarAvaliacoesPendentes.mockResolvedValue([{
+      id: 9,
+      nome: 'Marina Souza',
+      tipo: 'MOTORISTA',
+      fotoUrl: '',
+    }]);
+
+    renderPagina();
+
+    expect(await screen.findByText('Marina Souza')).toBeInTheDocument();
+  });
+
+  it('mostra erro ao carregar pendentes sem afetar a lista de avaliações recebidas', async () => {
+    listarAvaliacoesRecebidas.mockResolvedValue(AVALIACOES);
+    listarHistoricoComoPassageiro.mockResolvedValue([{
+      id: 8,
+      caronaId: 44,
+      dataHora: '2026-05-28T07:20:00',
+      origem: 'Centenário',
+      destino: 'UFCG • Campus Sede',
+    }]);
+    listarAvaliacoesPendentes.mockRejectedValue(new Error('Erro de rede'));
+
+    renderPagina();
+
+    expect(
+      await screen.findByText('Não foi possível carregar as avaliações pendentes.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Pontual e muito educada.')).toBeInTheDocument();
+  });
+
+  it('mostra erro no card quando enviar a avaliação falha, sem remover a pendência', async () => {
+    const user = userEvent.setup();
+    listarHistoricoComoPassageiro.mockResolvedValue([{
+      id: 8,
+      caronaId: 44,
+      dataHora: '2026-05-28T07:20:00',
+      origem: 'Centenário',
+      destino: 'UFCG • Campus Sede',
+    }]);
+    listarAvaliacoesPendentes.mockResolvedValue([{
+      id: 9,
+      nome: 'Marina Souza',
+      tipo: 'MOTORISTA',
+      fotoUrl: '',
+    }]);
+    criarAvaliacao.mockRejectedValue(new Error('Não foi possível enviar agora.'));
+
+    renderPagina();
+
+    const grupo = await screen.findByRole('group', { name: 'Avaliar Marina Souza' });
+    await user.click(within(grupo).getByRole('button', { name: '5 estrelas' }));
+
+    expect(await screen.findByText('Não foi possível enviar agora.')).toBeInTheDocument();
+    expect(screen.getByText('Marina Souza')).toBeInTheDocument();
+  });
 });

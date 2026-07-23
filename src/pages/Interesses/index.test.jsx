@@ -98,6 +98,25 @@ describe('Interesses — remoção', () => {
     expect(screen.queryByText('Bodocongó')).not.toBeInTheDocument();
   });
 
+  it('fecha o banner de feedback pelo botão "Fechar mensagem"', async () => {
+    const user = userEvent.setup();
+    listarInteresses.mockResolvedValue([INTERESSE]);
+    removerInteresse.mockResolvedValue();
+
+    renderPagina();
+    await screen.findByText('Bodocongó');
+
+    await user.click(within(screen.getByRole('article')).getByRole('button'));
+    await screen.findByText('Remover alerta');
+    await user.click(screen.getByRole('button', { name: 'Remover' }));
+
+    expect(await screen.findByText('Alerta removido com sucesso.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Fechar mensagem' }));
+
+    expect(screen.queryByText('Alerta removido com sucesso.')).not.toBeInTheDocument();
+  });
+
   it('cancela a remoção sem chamar o serviço', async () => {
     const user = userEvent.setup();
     listarInteresses.mockResolvedValue([INTERESSE]);

@@ -95,6 +95,9 @@ function BuscarCarona() {
   const [raioKm, setRaioKm] = useState(RAIO_PADRAO_KM);
   const [campoEnderecoAtivo, setCampoEnderecoAtivo] = useState(null);
   const [quantidadeExibida, setQuantidadeExibida] = useState(CARONAS_POR_PAGINA);
+  // Rastreia a última lista filtrada só para saber quando ela mudou de
+  // identidade (nova busca/filtro) e resetar a paginação nesse momento.
+  const [ultimaListaFiltrada, setUltimaListaFiltrada] = useState(null);
 
   const sugestoesOrigem = useSugestoesEndereco(origem, campoEnderecoAtivo === 'origem');
   const sugestoesDestino = useSugestoesEndereco(destino, campoEnderecoAtivo === 'destino');
@@ -161,6 +164,14 @@ function BuscarCarona() {
     if (vagas < vagasMinimas || preco > precoMaximo) return false;
     return true;
   }), [caronas, precoMaximo, usuarioAtualId, vagasMinimas]);
+  // Ajuste de estado durante o render (não em efeito): zera a paginação assim
+  // que `caronasFiltradas` muda de identidade, sem o passo extra de
+  // renderizar-then-efeito-then-renderizar-de-novo que um useEffect exigiria.
+  if (caronasFiltradas !== ultimaListaFiltrada) {
+    setUltimaListaFiltrada(caronasFiltradas);
+    setQuantidadeExibida(CARONAS_POR_PAGINA);
+  }
+
   const caronasExibidas = caronasFiltradas.slice(0, quantidadeExibida);
   const temMaisCaronas = caronasFiltradas.length > quantidadeExibida;
   // Endereço de embarque levado ao detalhe da carona: quando já temos as
@@ -169,10 +180,6 @@ function BuscarCarona() {
   const enderecoEmbarque = origemCoordenadas
     ? { descricao: origem, latitude: origemCoordenadas.latitude, longitude: origemCoordenadas.longitude }
     : origem;
-
-  useEffect(() => {
-    setQuantidadeExibida(CARONAS_POR_PAGINA);
-  }, [caronasFiltradas]);
 
   async function realizarBusca() {
     setErroBusca('');

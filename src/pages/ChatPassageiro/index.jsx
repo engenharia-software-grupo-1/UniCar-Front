@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Send } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { getSession } from '../../services/authService.js';
@@ -14,7 +14,13 @@ import './style.css';
 export default function ChatPassageiro() {
   const { caronaId, reservaId, usuarioId } = useParams();
   const location = useLocation();
-  const passageiro = location.state?.passageiro || {};
+  // Memoizado: sem isso, o fallback `|| {}` cria um objeto novo a cada
+  // render, o que impediria incluir `passageiro` inteiro na dependência do
+  // efeito abaixo sem disparar um refetch a cada render.
+  const passageiro = useMemo(
+    () => location.state?.passageiro || {},
+    [location.state?.passageiro],
+  );
   const reservaAlvo = reservaId || location.state?.reservaId;
   const status = String(location.state?.status || '').toUpperCase();
   const permiteMensagem = !['FINALIZADA', 'CANCELADA', 'RECUSADA', 'CONCLUIDA', 'REMOVIDA'].includes(status);
@@ -61,7 +67,7 @@ export default function ChatPassageiro() {
     return () => {
       ativo = false;
     };
-  }, [passageiro.nome, reservaAlvo]);
+  }, [passageiro, reservaAlvo]);
 
   async function enviarMensagem(event) {
     event?.preventDefault();

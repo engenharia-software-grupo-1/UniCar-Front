@@ -5,13 +5,28 @@ import 'leaflet/dist/leaflet.css';
 const OSRM_BASE_URL = 'https://router.project-osrm.org/route/v1/driving';
 
 export default function MapaTrajeto({ origem, destino }) {
-  const origemCoordenadas = coordenadasValidas(origem);
-  const destinoCoordenadas = coordenadasValidas(destino);
+  // Memoizadas por lat/lng (não pelo objeto `origem`/`destino` inteiro): os
+  // chamadores costumam passar um literal novo a cada render (ex.:
+  // `{ ...detalhe.origemCoordenadas, descricao: detalhe.origem }` em
+  // HistoricoDetalhes), então depender do objeto recriaria a rota do OSRM a
+  // cada render mesmo com as mesmas coordenadas. Só lat/lng importam aqui.
+  const origemCoordenadas = useMemo(
+    () => coordenadasValidas(origem),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [origem?.latitude, origem?.longitude],
+  );
+  const destinoCoordenadas = useMemo(
+    () => coordenadasValidas(destino),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [destino?.latitude, destino?.longitude],
+  );
   const [rota, setRota] = useState([]);
 
   useEffect(() => {
+    // Sem coordenadas válidas: nada a buscar. `rota` não precisa ser
+    // resetada aqui — `pontosDoMapa` já retorna [] neste mesmo caso, e o
+    // componente sequer chega a renderizar o mapa (ver early return abaixo).
     if (!origemCoordenadas || !destinoCoordenadas) {
-      setRota([]);
       return undefined;
     }
 
@@ -33,7 +48,7 @@ export default function MapaTrajeto({ origem, destino }) {
       });
 
     return () => controller.abort();
-  }, [origemCoordenadas?.latitude, origemCoordenadas?.longitude, destinoCoordenadas?.latitude, destinoCoordenadas?.longitude]);
+  }, [origemCoordenadas, destinoCoordenadas]);
 
   const pontosDoMapa = useMemo(() => {
     if (!origemCoordenadas || !destinoCoordenadas) return [];

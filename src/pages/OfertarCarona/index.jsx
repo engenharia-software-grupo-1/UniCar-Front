@@ -262,7 +262,7 @@ function OfertarCarona() {
     return () => {
       ativo = false;
     };
-  }, [trajetoId]);
+  }, [trajetoId, location.state?.ofertaRascunho]);
 
   useEffect(() => {
     let ativo = true;

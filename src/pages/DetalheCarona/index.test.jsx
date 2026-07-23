@@ -445,6 +445,18 @@ describe('DetalheCarona — responder solicitações (motorista)', () => {
     expect(recusarReserva).not.toHaveBeenCalled();
   });
 
+  it('abre direto na aba de passageiros quando state.abaInicial é "passageiros" (link de MinhasCaronas)', async () => {
+    obterCarona.mockResolvedValue(CARONA_MINHA);
+    listarReservasPendentesDaCarona.mockResolvedValue([SOLICITACAO]);
+
+    renderPagina({ state: { minhaCarona: true, abaInicial: 'passageiros' } });
+
+    await screen.findByRole('heading', { name: 'Você (motorista)' });
+    expect(await screen.findByText('Maria Souza')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Passageiros' })).toHaveClass('is-active');
+    expect(screen.queryByText('Matrícula validada pelo SIGAA')).not.toBeInTheDocument();
+  });
+
   it('mostra o endereço de embarque de cada passageiro (confirmado e pendente)', async () => {
     obterCarona.mockResolvedValue(CARONA_MINHA);
     listarReservasPendentesDaCarona.mockResolvedValue([

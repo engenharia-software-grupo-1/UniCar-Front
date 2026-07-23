@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const BASE_URL = 'http://localhost:8080';
-const MOCK_KEY = 'unicar.mock.interesses';
 const ORIGEM = { latitude: -7.23056, longitude: -35.88111 };
 const DESTINO = { latitude: -7.21715, longitude: -35.9098 };
 
@@ -151,70 +150,65 @@ describe('removerInteresse — caminho de rede', () => {
   });
 });
 
-describe.skip('modo mock local (VITE_ENABLE_MOCKS=true)', () => {
-  beforeEach(() => {
-    vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
-  });
+// Nota: este service não tem modo mock local (sem shouldUseLocalDataMocks()
+// nem localStorage) — sempre bate na rede. Um describe.skip aqui descrevia um
+// modo mock que nunca existiu no código atual; removido em favor dos testes
+// reais abaixo, que cobrem os validadores/normalizadores internos.
 
-  it('registrarInteresse grava no localStorage sem tocar na rede', async () => {
-    const interesse = await registrarInteresse({ origem: 'Centro', destino: 'UFCG' });
-
+describe('normalizarCoordenada (via registrarInteresse) — valor limite', () => {
+  it('rejeita quando a origem não tem latitude/longitude numéricas, sem chamar a rede', async () => {
+    await expect(
+      registrarInteresse({ origem: {}, destino: DESTINO }),
+    ).rejects.toThrow('Selecione uma origem e um destino vÃ¡lidos antes de criar o alerta.');
     expect(fetch).not.toHaveBeenCalled();
-    expect(interesse).toMatchObject({ origem: 'Centro', destino: 'UFCG' });
-    expect(interesse.id).toEqual(expect.anything());
-    expect(interesse.dataCadastro).toEqual(expect.any(String));
-
-    const salvos = JSON.parse(localStorage.getItem(MOCK_KEY));
-    expect(salvos).toHaveLength(1);
-    expect(salvos[0]).toMatchObject({ origem: 'Centro', destino: 'UFCG' });
   });
 
-  it('listarInteresses devolve o que foi registrado, sem rede', async () => {
-    await registrarInteresse({ origem: 'A', destino: 'B' });
-    await registrarInteresse({ origem: 'C', destino: 'D' });
+  it('rejeita quando o destino é undefined', async () => {
+    await expect(
+      registrarInteresse({ origem: ORIGEM, destino: undefined }),
+    ).rejects.toThrow('Selecione uma origem e um destino vÃ¡lidos antes de criar o alerta.');
+  });
+});
 
-    const lista = await listarInteresses();
+describe('descreverCoordenada (via listarInteresses) — todas as formas de entrada', () => {
+  it('mantém a string quando origem/destino já vêm como texto', async () => {
+    fetch.mockResolvedValue(respostaJson([{ id: 1, origem: 'Centro', destino: 'UFCG' }]));
 
-    expect(fetch).not.toHaveBeenCalled();
-    expect(lista).toHaveLength(2);
-    expect(lista.map((i) => i.origem)).toEqual(['A', 'C']);
+    await expect(listarInteresses()).resolves.toEqual([
+      { id: 1, origem: 'Centro', destino: 'UFCG' },
+    ]);
   });
 
-  it('listarInteresses devolve [] quando não há nada salvo', async () => {
-    expect(await listarInteresses()).toEqual([]);
+  it('usa .descricao quando o objeto já traz uma descrição pronta', async () => {
+    fetch.mockResolvedValue(
+      respostaJson([{ id: 1, origem: { descricao: 'Bodocongó' }, destino: { descricao: 'UFCG' } }]),
+    );
+
+    await expect(listarInteresses()).resolves.toEqual([
+      { id: 1, origem: 'Bodocongó', destino: 'UFCG' },
+    ]);
   });
 
-  it('listarInteresses tolera store corrompido', async () => {
-    localStorage.setItem(MOCK_KEY, '{ não é json');
+  it('devolve "" quando não há coordenadas válidas nem descrição', async () => {
+    fetch.mockResolvedValue(respostaJson([{ id: 1, origem: {}, destino: {} }]));
 
-    expect(await listarInteresses()).toEqual([]);
+    await expect(listarInteresses()).resolves.toEqual([{ id: 1, origem: '', destino: '' }]);
   });
 
-  it('removerInteresse tira o item pelo id (comparação por string) e persiste', async () => {
-    // O service usa Date.now() como id; dois cadastros no mesmo milissegundo
-    // colidiriam (fragilidade real do modo mock). Forçamos ids distintos e
-    // determinísticos para poder isolar a remoção de um item específico.
-    let proximoId = 1000;
-    vi.spyOn(Date, 'now').mockImplementation(() => proximoId++);
+  it('usa "Localização selecionada" quando o reverse geocoding não acha nada', async () => {
+    fetch
+      .mockResolvedValueOnce(respostaJson([{ id: 1, origem: ORIGEM, destino: DESTINO }]))
+      .mockResolvedValueOnce(respostaJson({}))
+      .mockResolvedValueOnce(respostaJson({}));
 
-    const a = await registrarInteresse({ origem: 'A', destino: 'B' });
-    const b = await registrarInteresse({ origem: 'C', destino: 'D' });
-    expect(a.id).not.toBe(b.id);
-
-    // id numérico no store x string na chamada: o service compara como string
-    await removerInteresse(String(a.id));
-
-    const lista = await listarInteresses();
-    expect(fetch).not.toHaveBeenCalled();
-    expect(lista).toHaveLength(1);
-    expect(lista[0].origem).toBe('C');
+    await expect(listarInteresses()).resolves.toEqual([
+      { id: 1, origem: 'Localização selecionada', destino: 'Localização selecionada' },
+    ]);
   });
 
-  it('removerInteresse é inócuo para id inexistente', async () => {
-    await registrarInteresse({ origem: 'A', destino: 'B' });
+  it('preserva um item sem os campos origem/destino', async () => {
+    fetch.mockResolvedValue(respostaJson([{ id: 1, horario: '08:00' }]));
 
-    await removerInteresse(999999);
-
-    expect(await listarInteresses()).toHaveLength(1);
+    await expect(listarInteresses()).resolves.toEqual([{ id: 1, horario: '08:00' }]);
   });
 });

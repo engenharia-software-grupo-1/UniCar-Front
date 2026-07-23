@@ -71,6 +71,57 @@ describe('Mensagens', () => {
     expect(screen.getByText('/reservas/20/chat/30')).toBeInTheDocument();
     expect(screen.getByText('Marina Souza')).toBeInTheDocument();
   });
+
+  it('mostra o erro quando a listagem de chats falha', async () => {
+    listarChats.mockRejectedValue(new Error('Serviço indisponível.'));
+
+    render(
+      <MemoryRouter initialEntries={['/mensagens']}>
+        <Routes>
+          <Route path="/mensagens" element={<Mensagens />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Serviço indisponível.')).toBeInTheDocument();
+  });
+
+  it('mostra o dia da semana quando a última mensagem foi há poucos dias (dentro da semana)', async () => {
+    const tresDiasAtras = new Date();
+    tresDiasAtras.setDate(tresDiasAtras.getDate() - 3);
+    listarChats.mockResolvedValue([
+      { ...CHATS[0], dataUltimaMensagem: tresDiasAtras.toISOString() },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={['/mensagens']}>
+        <Routes>
+          <Route path="/mensagens" element={<Mensagens />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const rotuloEsperado = tresDiasAtras
+      .toLocaleDateString('pt-BR', { weekday: 'short' })
+      .replace('.', '');
+    expect(await screen.findByText(rotuloEsperado)).toBeInTheDocument();
+  });
+
+  it('mostra "Amanhã" quando a carona é no dia seguinte', async () => {
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    listarChats.mockResolvedValue([{ ...CHATS[0], dataCarona: amanha.toISOString() }]);
+
+    render(
+      <MemoryRouter initialEntries={['/mensagens']}>
+        <Routes>
+          <Route path="/mensagens" element={<Mensagens />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/Amanhã/)).toBeInTheDocument();
+  });
 });
 
 function Destino() {

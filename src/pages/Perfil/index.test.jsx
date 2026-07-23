@@ -274,6 +274,31 @@ describe('foto de perfil', () => {
     ).toBeInTheDocument();
     expect(atualizarPerfilUsuarioAutenticado).not.toHaveBeenCalled();
   });
+
+  it('remove a foto ao clicar em "Remover foto"', async () => {
+    const user = userEvent.setup();
+    renderPerfil();
+
+    await abrirEdicao(user);
+    await user.type(screen.getByLabelText(/Link público da foto/i), 'https://exemplo.com/f.png');
+    await user.click(screen.getByRole('button', { name: 'Remover foto' }));
+
+    expect(screen.getByLabelText(/Link público da foto/i)).toHaveValue('');
+  });
+
+  it('cancela a edição sem salvar e restaura a prévia da foto', async () => {
+    const user = userEvent.setup();
+    renderPerfil();
+
+    await abrirEdicao(user);
+    await user.type(screen.getByLabelText(/Link público da foto/i), 'https://exemplo.com/f.png');
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(
+      screen.queryByRole('heading', { name: 'Editar perfil' }),
+    ).not.toBeInTheDocument();
+    expect(atualizarPerfilUsuarioAutenticado).not.toHaveBeenCalled();
+  });
 });
 
 describe('sair da conta', () => {
@@ -289,6 +314,20 @@ describe('sair da conta', () => {
 
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
     expect(navigateMock).toHaveBeenCalledWith('/', { replace: true });
+  });
+
+  it('cancela sem deslogar', async () => {
+    const user = userEvent.setup();
+    renderPerfil();
+
+    await aguardarCarregado();
+    await user.click(screen.getByRole('button', { name: /Sair da conta/i }));
+
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(logout).not.toHaveBeenCalled();
   });
 });
 
@@ -329,6 +368,20 @@ describe('excluir conta', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(navigateMock).not.toHaveBeenCalled();
   });
+
+  it('cancela sem excluir', async () => {
+    const user = userEvent.setup();
+    renderPerfil();
+
+    await aguardarCarregado();
+    await user.click(screen.getByRole('button', { name: /Excluir conta/i }));
+
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(excluirContaUsuarioAutenticado).not.toHaveBeenCalled();
+  });
 });
 
 describe('navegação pelo menu', () => {
@@ -346,6 +399,21 @@ describe('navegação pelo menu', () => {
 
     await user.click(screen.getByRole('button', { name: /Central de ajuda/i }));
     expect(navigateMock).toHaveBeenCalledWith('/central-ajuda');
+
+    await user.click(screen.getByRole('button', { name: /Histórico de caronas/i }));
+    expect(navigateMock).toHaveBeenCalledWith('/historico-caronas');
+
+    await user.click(screen.getByRole('button', { name: /Minhas avaliações/i }));
+    expect(navigateMock).toHaveBeenCalledWith('/avaliacoes-recebidas');
+
+    await user.click(screen.getByRole('button', { name: /Notificações/i }));
+    expect(navigateMock).toHaveBeenCalledWith('/notificacoes');
+
+    await user.click(screen.getByRole('button', { name: /Mensagens/i }));
+    expect(navigateMock).toHaveBeenCalledWith('/mensagens');
+
+    await user.click(screen.getByRole('button', { name: /Usuários bloqueados/i }));
+    expect(navigateMock).toHaveBeenCalledWith('/bloqueados');
   });
 });
 

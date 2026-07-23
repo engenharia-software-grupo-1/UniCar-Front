@@ -110,4 +110,40 @@ describe('AvaliacoesRecebidas', () => {
     expect(await screen.findByText('Pontual e muito educada.')).toBeInTheDocument();
     expect(listarAvaliacoesRecebidas).toHaveBeenCalledTimes(2);
   });
+
+  it('mantém o erro quando o "Tentar novamente" também falha', async () => {
+    listarAvaliacoesRecebidas.mockRejectedValueOnce(new Error('Falha ao carregar'));
+
+    renderPagina();
+    await screen.findByText('Falha ao carregar');
+
+    listarAvaliacoesRecebidas.mockRejectedValueOnce(new Error('Ainda sem conexão'));
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    expect(await screen.findByText('Ainda sem conexão')).toBeInTheDocument();
+  });
+
+  it('formatarData: "Data não informada" quando ausente ou inválida', async () => {
+    listarAvaliacoesRecebidas.mockResolvedValue([
+      { id: 1, from: 'Sem data', nota: 5, comentario: 'x', dataAvaliacao: '' },
+      { id: 2, from: 'Data inválida', nota: 5, comentario: 'y', dataAvaliacao: 'não-é-uma-data' },
+    ]);
+
+    renderPagina();
+
+    await screen.findByText('Sem data');
+    expect(screen.getAllByText('Data não informada')).toHaveLength(2);
+  });
+
+  it('formatarData: usa Intl.DateTimeFormat para datas completas (não apenas YYYY-MM-DD)', async () => {
+    listarAvaliacoesRecebidas.mockResolvedValue([
+      { id: 1, from: 'Com hora', nota: 5, comentario: 'z', dataAvaliacao: '2026-06-15T10:30:00' },
+    ]);
+
+    renderPagina();
+
+    await screen.findByText('Com hora');
+    const esperado = new Intl.DateTimeFormat('pt-BR').format(new Date('2026-06-15T10:30:00'));
+    expect(screen.getByText(esperado)).toBeInTheDocument();
+  });
 });

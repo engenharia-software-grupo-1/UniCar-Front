@@ -78,4 +78,25 @@ describe('ChatPassageiro', () => {
     expect(screen.getByRole('button', { name: 'Enviar mensagem' })).toBeDisabled();
     await waitFor(() => expect(listarMensagensChat).toHaveBeenCalledWith(9));
   });
+
+  it('mostra o erro quando o chat não pode ser carregado', async () => {
+    obterChatDaReserva.mockRejectedValue(new Error('Chat não encontrado.'));
+
+    renderPagina();
+
+    expect(await screen.findByText('Chat não encontrado.')).toBeInTheDocument();
+  });
+
+  it('mostra o erro quando o envio da mensagem falha', async () => {
+    const user = userEvent.setup();
+    enviarMensagemChat.mockRejectedValue(new Error('Falha ao enviar.'));
+
+    renderPagina();
+
+    const campo = await screen.findByPlaceholderText('Escreva uma mensagem...');
+    await user.type(campo, 'Oi');
+    await user.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
+
+    expect(await screen.findByText('Falha ao enviar.')).toBeInTheDocument();
+  });
 });

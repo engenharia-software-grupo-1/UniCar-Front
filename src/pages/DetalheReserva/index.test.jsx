@@ -116,6 +116,19 @@ describe('carregamento', () => {
       { state: { passageiro: RESERVA.motorista, status: 'ACEITA' } },
     );
   });
+
+  it('lista os pontos de parada quando a carona tem', async () => {
+    obterDetalhesReserva.mockResolvedValue({
+      ...RESERVA,
+      carona: { ...RESERVA.carona, paradas: ['Terminal de Integração', 'Campus II'] },
+    });
+
+    renderPagina();
+
+    expect(await screen.findByText('Pontos de parada')).toBeInTheDocument();
+    expect(screen.getByText('Terminal de Integração')).toBeInTheDocument();
+    expect(screen.getByText('Campus II')).toBeInTheDocument();
+  });
 });
 
 describe('fallback resiliente via location.state', () => {
@@ -270,6 +283,34 @@ describe('modal de cancelamento', () => {
 
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Voltar' }));
+
+    expect(cancelarReserva).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('fecha o modal pelo X, sem chamar o serviço', async () => {
+    renderPagina();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancelar Reserva' }),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fechar' }));
+
+    expect(cancelarReserva).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('fecha o modal ao clicar no fundo (backdrop)', async () => {
+    renderPagina();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancelar Reserva' }),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(dialog.parentElement);
 
     expect(cancelarReserva).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

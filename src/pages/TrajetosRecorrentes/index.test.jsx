@@ -157,4 +157,30 @@ describe('navegação', () => {
 
     expect(navigateMock).toHaveBeenCalledWith('/trajetos-recorrentes/2');
   });
+
+  it('abre o detalhe ao pressionar Enter no card (navegação por teclado)', async () => {
+    const user = userEvent.setup();
+    renderPagina();
+
+    const card = await screen.findByRole('link', {
+      name: 'Ver detalhes da rota Catolé para UFCG',
+    });
+    card.focus();
+    await user.keyboard('{Enter}');
+
+    expect(navigateMock).toHaveBeenCalledWith('/trajetos-recorrentes/2');
+  });
+
+  it('abre o detalhe ao pressionar Espaço no card', async () => {
+    const user = userEvent.setup();
+    renderPagina();
+
+    const card = await screen.findByRole('link', {
+      name: 'Ver detalhes da rota Catolé para UFCG',
+    });
+    card.focus();
+    await user.keyboard(' ');
+
+    expect(navigateMock).toHaveBeenCalledWith('/trajetos-recorrentes/2');
+  });
 });

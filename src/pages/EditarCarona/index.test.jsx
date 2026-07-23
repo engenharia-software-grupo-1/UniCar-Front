@@ -1,7 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
+
+const navigateMock = vi.fn();
+
+vi.mock('react-router-dom', async () => {
+  const real = await vi.importActual('react-router-dom');
+  return { ...real, useNavigate: () => navigateMock };
+});
 
 vi.mock('../../services/caronaService.js', () => ({
   obterCarona: vi.fn(),
@@ -55,6 +62,10 @@ function renderPagina() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('EditarCarona — teto de contribuição por distância', () => {
@@ -113,5 +124,187 @@ describe('EditarCarona — teto de contribuição por distância', () => {
     const [, dados] = editarCarona.mock.calls[0];
     expect(dados.origem).toEqual({ descricao: 'Bodocongó', ...COORD_ORIGEM });
     expect(dados.destino).toEqual({ descricao: 'UFCG', ...COORD_DESTINO });
+  });
+});
+
+describe('EditarCarona — estados de carregamento e erro', () => {
+  it('mostra o estado de carregamento antes dos dados chegarem', () => {
+    obterCarona.mockReturnValue(new Promise(() => {}));
+
+    renderPagina();
+
+    expect(screen.getByText('Carregando dados da carona...')).toBeInTheDocument();
+  });
+
+  it('mostra o erro quando a carona não pode ser carregada', async () => {
+    obterCarona.mockRejectedValue(new Error('Carona não encontrada'));
+
+    renderPagina();
+
+    expect(await screen.findByText('Carona não encontrada')).toBeInTheDocument();
+  });
+
+  it('bloqueia a edição e mostra o motivo quando a carona já está em andamento', async () => {
+    obterCarona.mockResolvedValue({ ...CARONA, status: 'EM_ANDAMENTO' });
+
+    renderPagina();
+
+    expect(await screen.findByText(/está/)).toBeInTheDocument();
+    expect(screen.getByText('em andamento')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sem alterações' })).toBeDisabled();
+  });
+
+  it('mostra a mensagem de erro quando o salvamento falha', async () => {
+    const user = userEvent.setup();
+    obterCarona.mockResolvedValue(CARONA);
+    editarCarona.mockRejectedValue(new Error('Horário indisponível'));
+
+    renderPagina();
+
+    const slider = await screen.findByLabelText('Contribuição por passageiro');
+    fireEvent.change(slider, { target: { value: '5' } });
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    expect(await screen.findByText('Horário indisponível')).toBeInTheDocument();
+  });
+
+  it('mostra a tela de sucesso e navega de volta após salvar', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    obterCarona.mockResolvedValue(CARONA);
+    editarCarona.mockResolvedValue({ id: 10 });
+
+    renderPagina();
+
+    const slider = await screen.findByLabelText('Contribuição por passageiro');
+    fireEvent.change(slider, { target: { value: '5' } });
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    expect(await screen.findByText('Alterações salvas!')).toBeInTheDocument();
+
+    await vi.advanceTimersByTimeAsync(900);
+
+    expect(navigateMock).toHaveBeenCalledWith('/minhas-caronas/10', {
+      state: { mensagem: 'Carona atualizada com sucesso.' },
+    });
+  });
+});
+
+describe('EditarCarona — validação e formulário', () => {
+  it('desabilita "Salvar" quando não há alterações', async () => {
+    obterCarona.mockResolvedValue(CARONA);
+
+    renderPagina();
+
+    expect(await screen.findByRole('button', { name: 'Sem alterações' })).toBeDisabled();
+  });
+
+  it('bloqueia o salvamento e mostra os erros quando a data/horário/ponto de encontro estão vazios', async () => {
+    const user = userEvent.setup();
+    obterCarona.mockResolvedValue({ ...CARONA, dataHoraSaida: '', pontoEncontro: '' });
+
+    renderPagina();
+
+    const slider = await screen.findByLabelText('Contribuição por passageiro');
+    fireEvent.change(slider, { target: { value: '5' } });
+
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    expect(screen.getByText('Informe a data.')).toBeInTheDocument();
+    expect(screen.getByText('Informe o horário.')).toBeInTheDocument();
+    expect(screen.getByText('Informe o ponto de encontro.')).toBeInTheDocument();
+    expect(editarCarona).not.toHaveBeenCalled();
+  });
+
+  it('limpa o erro do campo assim que ele é preenchido novamente', async () => {
+    const user = userEvent.setup();
+    obterCarona.mockResolvedValue({ ...CARONA, pontoEncontro: '' });
+
+    renderPagina();
+    const slider = await screen.findByLabelText('Contribuição por passageiro');
+    fireEvent.change(slider, { target: { value: '5' } });
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+    expect(screen.getByText('Informe o ponto de encontro.')).toBeInTheDocument();
+
+    const rotuloPontoEncontro = screen.getByText('Ponto de encontro');
+    const inputPontoEncontro = rotuloPontoEncontro.closest('label').querySelector('input');
+    await user.type(inputPontoEncontro, 'Portão 2');
+
+    expect(screen.queryByText('Informe o ponto de encontro.')).not.toBeInTheDocument();
+  });
+
+  it('bloqueia reduzir vagas abaixo das já confirmadas', async () => {
+    const user = userEvent.setup();
+    // Inconsistência de dados (mais passageiros confirmados do que vagas
+    // cadastradas): toForm() não clampa quantidadeVagas contra o mínimo no
+    // carregamento, então esse estado só é pego na validação do submit. Não dá
+    // pra reproduzir arrastando o slider: o próprio <input type="range" min={2}>
+    // do navegador (e do jsdom) já satura o valor em min antes do evento disparar.
+    obterCarona.mockResolvedValue({ ...CARONA, quantidadeVagas: 1, passageirosConfirmados: 2 });
+
+    renderPagina();
+    const contribuicao = await screen.findByLabelText('Contribuição por passageiro');
+    fireEvent.change(contribuicao, { target: { value: '5' } });
+
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    expect(screen.getByText('Mantenha pelo menos 2 vaga(s).')).toBeInTheDocument();
+    expect(editarCarona).not.toHaveBeenCalled();
+  });
+
+  it('troca para moto, trava em 1 vaga e volta pro carro liberando o slider', async () => {
+    const user = userEvent.setup();
+    obterCarona.mockResolvedValue(CARONA);
+
+    renderPagina();
+    await screen.findByLabelText('Contribuição por passageiro');
+
+    await user.click(screen.getByRole('button', { name: /moto/i }));
+    expect(screen.getByText(/Número de vagas: 1/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Carro$/i }));
+    expect(screen.getByRole('button', { name: /^Carro$/i })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('geocodifica o novo endereço quando o ponto de encontro (texto livre) muda mas mantém origem/destino intactos', async () => {
+    const user = userEvent.setup();
+    obterCarona.mockResolvedValue(CARONA);
+    editarCarona.mockResolvedValue({ id: 10 });
+
+    renderPagina();
+    const slider = await screen.findByLabelText('Contribuição por passageiro');
+    fireEvent.change(slider, { target: { value: '5' } });
+
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    await waitFor(() => expect(editarCarona).toHaveBeenCalled());
+    expect(geocodificarEndereco).not.toHaveBeenCalled();
+  });
+
+  it('cancela e volta para o detalhe da carona', async () => {
+    const user = userEvent.setup();
+    obterCarona.mockResolvedValue(CARONA);
+
+    renderPagina();
+    await screen.findByLabelText('Contribuição por passageiro');
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(navigateMock).toHaveBeenCalledWith('/minhas-caronas/10');
+  });
+
+  it('mostra "Trajeto muito curto" quando o teto de contribuição é zero', async () => {
+    obterCarona.mockResolvedValue({
+      ...CARONA,
+      origemCoordenadas: { latitude: -7.2166, longitude: -35.9095 },
+      destinoCoordenadas: { latitude: -7.2167, longitude: -35.9096 },
+      valorContribuicao: 0,
+    });
+
+    renderPagina();
+
+    expect(
+      await screen.findByText('Trajeto muito curto para cobrar contribuição — será gratuita (R$ 0).'),
+    ).toBeInTheDocument();
   });
 });

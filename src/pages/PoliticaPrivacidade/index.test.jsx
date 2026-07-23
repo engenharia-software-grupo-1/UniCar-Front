@@ -1,6 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+
+const navigateMock = vi.fn();
+
+vi.mock('react-router-dom', async () => {
+  const real = await vi.importActual('react-router-dom');
+  return { ...real, useNavigate: () => navigateMock };
+});
+
 import PoliticaPrivacidade from './index.jsx';
 
 function renderPagina() {
@@ -27,5 +36,14 @@ describe('PoliticaPrivacidade', () => {
     const conteudo = screen.getByLabelText('Texto completo da Política de Privacidade');
 
     expect(conteudo).toHaveClass('privacidade-content');
+  });
+
+  it('volta para a página anterior ao clicar em "Voltar"', async () => {
+    const user = userEvent.setup();
+    renderPagina();
+
+    await user.click(screen.getByRole('button', { name: 'Voltar' }));
+
+    expect(navigateMock).toHaveBeenCalledWith(-1);
   });
 });

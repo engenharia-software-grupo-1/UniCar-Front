@@ -179,21 +179,31 @@ function OfertarCarona() {
   const contribuicaoMax = useMemo(() => contribuicaoMaxima(tetoContribuicao), [tetoContribuicao]);
 
   const dropdownRef = useRef(null);
+  const contribuicaoInicializadaRef = useRef(false);
 
   // Alterar o número de vagas muda o rateio, o valor sugerido e o teto.
-  // Sincroniza o valor selecionado com o novo resultado da fórmula; depois o
-  // motorista ainda pode ajustá-lo livremente entre zero e o teto permitido.
+  // O valor sugerido é aplicado somente na primeira vez que a rota é calculada.
+  // Depois disso, alterar vagas preserva a escolha do motorista e apenas reduz
+  // valores que ultrapassem o novo teto aceito pelo backend.
   useEffect(() => {
     if (!origemCoord || !destinoCoord) return;
 
-    setContribuicao(
-      contribuicaoMax > 0
-        ? Math.max(
-            CONTRIBUICAO_MINIMA,
-            Math.min(valorSugeridoContribuicao, contribuicaoMax),
-          )
-        : 0,
-    );
+    setContribuicao((valorAtual) => {
+      if (contribuicaoMax <= 0) return 0;
+
+      if (!contribuicaoInicializadaRef.current) {
+        contribuicaoInicializadaRef.current = true;
+        return Math.max(
+          CONTRIBUICAO_MINIMA,
+          Math.min(valorSugeridoContribuicao, contribuicaoMax),
+        );
+      }
+
+      return Math.max(
+        CONTRIBUICAO_MINIMA,
+        Math.min(valorAtual, contribuicaoMax),
+      );
+    });
   }, [
     contribuicaoMax,
     destinoCoord,

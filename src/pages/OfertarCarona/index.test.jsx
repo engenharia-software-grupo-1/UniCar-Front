@@ -343,6 +343,20 @@ describe('passo 2 — veículo e vagas', () => {
     expect(screen.getByText('R$ 2')).toBeInTheDocument();
   });
 
+  it('preserva a contribuição escolhida ao alterar a quantidade de vagas', async () => {
+    const user = userEvent.setup();
+    renderPagina();
+
+    await preencherPasso1(user);
+
+    const slider = screen.getByLabelText('Contribuição por passageiro');
+    fireEvent.change(slider, { target: { value: '2' } });
+    await user.click(screen.getByRole('button', { name: '3' }));
+
+    expect(slider).toHaveValue('2');
+    expect(screen.getByText('R$ 2')).toBeInTheDocument();
+  });
+
   it('limita o slider ao teto rateado do trajeto, com passo de um centavo', async () => {
     const user = userEvent.setup();
     renderPagina();

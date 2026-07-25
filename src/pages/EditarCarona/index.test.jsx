@@ -57,7 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('EditarCarona — teto de contribuição por distância', () => {
+describe('EditarCarona — teto de contribuição por ocupação estimada', () => {
   it('atualiza o preenchimento da barra ao alterar o número de vagas', async () => {
     obterCarona.mockResolvedValue({ ...CARONA, quantidadeVagas: 2 });
 
@@ -78,7 +78,9 @@ describe('EditarCarona — teto de contribuição por distância', () => {
     renderPagina();
 
     const slider = await screen.findByLabelText('Contribuição por passageiro');
-    const max = contribuicaoMaxima(calcularTetoContribuicao(COORD_ORIGEM, COORD_DESTINO));
+    const max = contribuicaoMaxima(
+      calcularTetoContribuicao(COORD_ORIGEM, COORD_DESTINO, CARONA.quantidadeVagas),
+    );
 
     expect(slider).toHaveAttribute('max', String(max));
     expect(slider).toHaveAttribute('step', '0.5');
@@ -90,9 +92,28 @@ describe('EditarCarona — teto de contribuição por distância', () => {
     renderPagina();
 
     const slider = await screen.findByLabelText('Contribuição por passageiro');
-    const max = contribuicaoMaxima(calcularTetoContribuicao(COORD_ORIGEM, COORD_DESTINO));
+    const max = contribuicaoMaxima(
+      calcularTetoContribuicao(COORD_ORIGEM, COORD_DESTINO, CARONA.quantidadeVagas),
+    );
 
     expect(slider).toHaveValue(String(max));
+  });
+
+  it('recalcula e clampa a contribuição quando a quantidade de vagas muda', async () => {
+    obterCarona.mockResolvedValue({ ...CARONA, valorContribuicao: 3 });
+
+    renderPagina();
+
+    const vagas = await screen.findByRole('slider', { name: 'Número de vagas' });
+    const contribuicao = screen.getByLabelText('Contribuição por passageiro');
+
+    fireEvent.change(vagas, { target: { value: '4' } });
+
+    const max = contribuicaoMaxima(
+      calcularTetoContribuicao(COORD_ORIGEM, COORD_DESTINO, 4),
+    );
+    await waitFor(() => expect(contribuicao).toHaveAttribute('max', String(max)));
+    expect(Number(contribuicao.value)).toBeLessThanOrEqual(max);
   });
 
   it('cai no fallback (sem cap por distância) quando a carona não tem coordenadas', async () => {
@@ -117,7 +138,7 @@ describe('EditarCarona — teto de contribuição por distância', () => {
     renderPagina();
 
     const slider = await screen.findByLabelText('Contribuição por passageiro');
-    fireEvent.change(slider, { target: { value: '5' } }); // habilita "Salvar alterações"
+    fireEvent.change(slider, { target: { value: '2' } }); // habilita "Salvar alterações"
 
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 

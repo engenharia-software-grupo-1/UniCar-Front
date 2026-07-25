@@ -31,9 +31,9 @@ function aguardarVezNaFila() {
 }
 
 // Espelha a validação de contribuição do backend (CaronaService.validarValorContribuicao).
-// A versão atual estima o custo TOTAL do trajeto, sem dividi-lo pela ocupação:
-// distância × (preço do combustível / consumo médio) + pedágios. Sobre esse
-// valor é aplicada a margem máxima permitida.
+// A versão atual estima o custo total do trajeto e o divide entre a ocupação
+// estimada das vagas e o motorista. Sobre a parcela individual é aplicada a
+// margem máxima permitida.
 export const RAIO_TERRA_KM = 6371;
 export const PRECO_COMBUSTIVEL_POR_LITRO = 6;
 export const CONSUMO_MEDIO_KM_POR_LITRO = 12;
@@ -238,7 +238,7 @@ export function calcularValorSugeridoContribuicao(
   return round2HalfUp(round2HalfUp(custoTotal) / pessoasNoRateio);
 }
 
-// Teto permitido: custo total sugerido acrescido da margem máxima de 15%.
+// Teto permitido por passageiro: parcela sugerida acrescida da margem de 15%.
 export function calcularTetoContribuicao(
   coordA,
   coordB,

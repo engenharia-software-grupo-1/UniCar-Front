@@ -44,6 +44,7 @@ import OfertarCarona from './index.jsx';
 import {
   geocodificarEndereco,
   buscarSugestoesEndereco,
+  calcularValorSugeridoContribuicao,
   calcularTetoContribuicao,
   contribuicaoMaxima,
 } from '../../services/geocodingService.js';
@@ -337,22 +338,24 @@ describe('passo 2 — veículo e vagas', () => {
     await preencherPasso1(user);
 
     const slider = screen.getByLabelText('Contribuição por passageiro');
-    fireEvent.change(slider, { target: { value: '12' } });
+    fireEvent.change(slider, { target: { value: '2' } });
 
-    expect(screen.getByText('R$ 12')).toBeInTheDocument();
+    expect(screen.getByText('R$ 2')).toBeInTheDocument();
   });
 
-  it('limita o slider ao teto do trajeto (distância), com passo de R$ 0,50', async () => {
+  it('limita o slider ao teto rateado do trajeto, com passo de um centavo', async () => {
     const user = userEvent.setup();
     renderPagina();
 
     await preencherPasso1(user);
 
-    const max = contribuicaoMaxima(calcularTetoContribuicao(COORD_ORIGEM, COORD_DESTINO));
+    const max = contribuicaoMaxima(
+      calcularTetoContribuicao(COORD_ORIGEM, COORD_DESTINO, 1),
+    );
     const slider = screen.getByLabelText('Contribuição por passageiro');
 
     expect(slider).toHaveAttribute('max', String(max));
-    expect(slider).toHaveAttribute('step', '0.5');
+    expect(slider).toHaveAttribute('step', '0.01');
   });
 
   it('bloqueia o avanço e mostra erro quando não consegue localizar o endereço', async () => {
@@ -394,7 +397,9 @@ describe('passo 2 — veículo e vagas', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
     await screen.findByText('Passo 2 de 3');
 
-    expect(screen.getByText(/Trajeto muito curto/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/sem contribuição por passageiro \(R\$ 0\)/),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText('Contribuição por passageiro')).not.toBeInTheDocument();
   });
 });
@@ -421,7 +426,16 @@ describe('passo 3 — revisão e publicação', () => {
     expect(
       screen.getByText(new RegExp(`${DATA_FUTURA_BR} às 07:00`)),
     ).toBeInTheDocument();
-    expect(screen.getByText(/1 vaga • R\$ 5/)).toBeInTheDocument();
+    const valorSugerido = calcularValorSugeridoContribuicao(
+      COORD_ORIGEM,
+      COORD_DESTINO,
+      1,
+    );
+    expect(
+      screen.getByText(
+        new RegExp(`1 vaga • R\\$ ${String(valorSugerido).replace('.', ',')}`),
+      ),
+    ).toBeInTheDocument();
   });
 
   it('exibe a caixa de observações no último passo', async () => {
@@ -460,7 +474,11 @@ describe('passo 3 — revisão e publicação', () => {
         observacao: '',
         dataHoraSaida: `${DATA_FUTURA}T07:00:00`,
         quantidadeVagas: 1,
-        valorContribuicao: 5,
+        valorContribuicao: calcularValorSugeridoContribuicao(
+          COORD_ORIGEM,
+          COORD_DESTINO,
+          1,
+        ),
         recorrente: false,
         diasRecorrencia: [],
       }),
@@ -639,10 +657,10 @@ describe('recriar viagem a partir de um trajeto recorrente', () => {
       screen.getByRole('button', { name: /Onix • Prata • ABC-1D23/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '3', pressed: true })).toBeInTheDocument();
-    expect(screen.getByText('R$ 8')).toBeInTheDocument();
+    expect(screen.getByText('R$ 2,68')).toBeInTheDocument();
   });
 
-  it('clampa a sugestão do histórico ao teto do trajeto', async () => {
+  it('recalcula uma sugestão do histórico acima do teto pela regra atual', async () => {
     const user = userEvent.setup();
     obterTrajetoRecorrente.mockResolvedValue(TRAJETO);
     // Última viagem sugere R$30, muito acima do teto (~R$16) do trajeto.
@@ -656,8 +674,14 @@ describe('recriar viagem a partir de um trajeto recorrente', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
     await screen.findByText('Passo 2 de 3');
 
-    const max = contribuicaoMaxima(calcularTetoContribuicao(COORD_ORIGEM, COORD_DESTINO));
-    expect(screen.getByLabelText('Contribuição por passageiro')).toHaveValue(String(max));
+    const sugerido = calcularValorSugeridoContribuicao(
+        COORD_ORIGEM,
+        COORD_DESTINO,
+        ULTIMA_CARONA.quantidadeVagas,
+    );
+    expect(screen.getByLabelText('Contribuição por passageiro')).toHaveValue(
+      String(sugerido),
+    );
   });
 
   it('limita a sugestão a 1 vaga quando a última viagem foi de moto', async () => {

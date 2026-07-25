@@ -75,7 +75,7 @@ describe('calcularDistanciaKm — Haversine idêntico ao backend', () => {
   });
 });
 
-describe('calcularValorSugeridoContribuicao — custo total do trajeto', () => {
+describe('calcularValorSugeridoContribuicao — rateio por ocupação estimada', () => {
   it('divide o custo pela ocupação estimada das vagas mais o motorista', () => {
     expect(calcularValorSugeridoContribuicao(BODOCONGO, CATOLE, 3)).toBe(0.96);
     expect(calcularValorSugeridoContribuicao(BODOCONGO, UFCG, 3)).toBe(0.05);
@@ -84,10 +84,19 @@ describe('calcularValorSugeridoContribuicao — custo total do trajeto', () => {
   it('soma os pedágios ao custo de combustível', () => {
     expect(calcularValorSugeridoContribuicao(BODOCONGO, CATOLE, 3, 10)).toBe(4.29);
   });
+
+  it('considera o motorista e usa piso de um passageiro estimado', () => {
+    expect(calcularValorSugeridoContribuicao(BODOCONGO, CATOLE, 1)).toBe(1.44);
+  });
+
+  it('recalcula a parcela quando a quantidade de vagas muda', () => {
+    expect(calcularValorSugeridoContribuicao(BODOCONGO, CATOLE, 2)).toBe(1.44);
+    expect(calcularValorSugeridoContribuicao(BODOCONGO, CATOLE, 4)).toBe(0.72);
+  });
 });
 
 describe('calcularTetoContribuicao — valor sugerido com margem de 15%', () => {
-  it('aplica a margem máxima sobre o custo total estimado', () => {
+  it('aplica a margem máxima sobre a parcela sugerida por passageiro', () => {
     expect(calcularTetoContribuicao(BODOCONGO, CATOLE, 3)).toBe(1.1);
     expect(calcularTetoContribuicao(BODOCONGO, UFCG, 3)).toBe(0.06);
   });

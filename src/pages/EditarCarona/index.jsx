@@ -106,9 +106,13 @@ function EditarCarona() {
   const tetoContribuicao = useMemo(
     () =>
       form.origemCoordenadas && form.destinoCoordenadas
-        ? calcularTetoContribuicao(form.origemCoordenadas, form.destinoCoordenadas)
+        ? calcularTetoContribuicao(
+            form.origemCoordenadas,
+            form.destinoCoordenadas,
+            form.quantidadeVagas,
+          )
         : null,
-    [form.origemCoordenadas, form.destinoCoordenadas],
+    [form.origemCoordenadas, form.destinoCoordenadas, form.quantidadeVagas],
   );
   const contribuicaoMax =
     tetoContribuicao == null
@@ -119,6 +123,21 @@ function EditarCarona() {
     const valor = Number(form.valorContribuicao) || 0;
     return `${contribuicaoMax > 0 ? (valor / contribuicaoMax) * 100 : 0}%`;
   }, [form.valorContribuicao, contribuicaoMax]);
+
+  // O número de vagas participa do rateio. Se ele aumentar e reduzir o teto,
+  // mantém o valor do formulário dentro do limite que o backend aceitará.
+  useEffect(() => {
+    if (tetoContribuicao == null) return;
+
+    setForm((atual) => {
+      const valorAtual = Number(atual.valorContribuicao) || 0;
+      const valorAjustado = Math.min(valorAtual, contribuicaoMax);
+
+      return valorAjustado === valorAtual
+        ? atual
+        : { ...atual, valorContribuicao: valorAjustado };
+    });
+  }, [contribuicaoMax, tetoContribuicao]);
   const temAlteracoes = useMemo(() => {
     if (!formOriginal) {
       return false;
@@ -464,7 +483,11 @@ function toForm(carona) {
   let valorContribuicao = Number(carona.valorContribuicao ?? 0);
   if (origemCoordenadas && destinoCoordenadas) {
     const maximo = contribuicaoMaxima(
-      calcularTetoContribuicao(origemCoordenadas, destinoCoordenadas),
+      calcularTetoContribuicao(
+        origemCoordenadas,
+        destinoCoordenadas,
+        carona.quantidadeVagas,
+      ),
     );
     valorContribuicao = Math.min(valorContribuicao, maximo);
   }

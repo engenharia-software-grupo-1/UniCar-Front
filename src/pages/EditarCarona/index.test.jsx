@@ -72,7 +72,7 @@ describe('EditarCarona — teto de contribuição por ocupação estimada', () =
     expect(slider.style.getPropertyValue('--preenchido')).toBe('100%');
   });
 
-  it('limita o slider ao teto do trajeto, com passo de R$ 0,50', async () => {
+  it('limita o slider ao teto do trajeto, com passo de um centavo', async () => {
     obterCarona.mockResolvedValue(CARONA);
 
     renderPagina();
@@ -83,7 +83,12 @@ describe('EditarCarona — teto de contribuição por ocupação estimada', () =
     );
 
     expect(slider).toHaveAttribute('max', String(max));
-    expect(slider).toHaveAttribute('step', '0.5');
+    expect(slider).toHaveAttribute('step', '0.01');
+
+    fireEvent.change(slider, { target: { value: String(max) } });
+
+    expect(slider).toHaveValue(String(max));
+    expect(slider.style.getPropertyValue('--preenchido')).toBe('100%');
   });
 
   it('clampa ao carregar um valor legado acima do teto', async () => {

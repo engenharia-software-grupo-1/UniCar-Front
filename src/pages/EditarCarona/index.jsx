@@ -17,6 +17,7 @@ import {
   geocodificarEndereco,
   calcularTetoContribuicao,
   contribuicaoMaxima,
+  PASSO_CONTRIBUICAO,
 } from '../../services/geocodingService.js';
 import './style.css';
 
@@ -400,7 +401,7 @@ function EditarCarona() {
                   type="range"
                   min={0}
                   max={contribuicaoMax}
-                  step={0.5}
+                  step={PASSO_CONTRIBUICAO}
                   value={form.valorContribuicao}
                   style={{ '--preenchido': preenchimentoContribuicao }}
                   onChange={(event) => atualizar('valorContribuicao', Number(event.target.value))}

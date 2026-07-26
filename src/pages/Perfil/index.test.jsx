@@ -116,6 +116,8 @@ describe('carregamento', () => {
     // rodou. A matrícula só chega com o perfil carregado — esperá-la (findBy)
     // sincroniza com o fim do carregamento; email e contagem vêm do mesmo lote.
     expect(await screen.findByText('121110111')).toBeInTheDocument();
+    expect(screen.getByText('***.***.***-00')).toBeInTheDocument();
+    expect(screen.queryByText('000.000.000-00')).not.toBeInTheDocument();
     expect(screen.getByText('fulano@ufcg.edu.br')).toBeInTheDocument();
     // meta com a contagem de veículos vinda do serviço
     expect(screen.getByText('2 cadastrados')).toBeInTheDocument();

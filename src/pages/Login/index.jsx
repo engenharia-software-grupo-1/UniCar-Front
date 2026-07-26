@@ -10,6 +10,7 @@ function Login() {
   const navigate = useNavigate();
 
   const [usuario, setUsuario] = useState('');
+  const [usuarioVisivel, setUsuarioVisivel] = useState(false);
   const [senha, setSenha] = useState('');
   const [senhaVisivel, setSenhaVisivel] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -83,12 +84,27 @@ function Login() {
               icon={User}
               id="usuario"
               label="Usuário"
+              type={usuarioVisivel ? 'text' : 'password'}
               value={usuario}
               onChange={setUsuario}
               placeholder="121110000"
               autoComplete="username"
               inputMode="numeric"
               disabled={loading}
+              endAdornment={(
+                <button
+                  type="button"
+                  className="field-input-action"
+                  onClick={() => setUsuarioVisivel((visivel) => !visivel)}
+                  disabled={loading}
+                  aria-label={usuarioVisivel ? 'Ocultar usuário' : 'Mostrar usuário'}
+                  aria-pressed={usuarioVisivel}
+                >
+                  {usuarioVisivel
+                    ? <EyeOff size={20} aria-hidden="true" />
+                    : <Eye size={20} aria-hidden="true" />}
+                </button>
+              )}
             />
 
             <Field

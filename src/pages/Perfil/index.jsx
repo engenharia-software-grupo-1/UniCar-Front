@@ -25,6 +25,7 @@ import {
   getPerfilUsuarioAutenticado,
 } from '../../services/profileService.js';
 import { getSession, logout } from '../../services/authService.js';
+import { mascararCpf } from '../../utils/cpf.js';
 import { listarVeiculos } from '../../services/vehicleService.js';
 import { listarAvaliacoesRecebidas } from '../../services/avaliacaoService.js';
 import { bloquearUsuario } from '../../services/blockUserService.js';
@@ -268,7 +269,7 @@ function Perfil() {
           <div className="perfil-dados-grid">
             <PerfilDado label="Nome completo" value={perfil.nomeCompleto} />
             <PerfilDado label="Matrícula" value={perfil.matricula} />
-            <PerfilDado label="CPF" value={perfil.cpf} />
+            <PerfilDado label="CPF" value={mascararCpf(perfil.cpf)} />
             <PerfilDado label="E-mail institucional" value={perfil.emailInstitucional} />
             <PerfilDado label="Curso" value={perfil.curso} />
             <PerfilDado label="Gênero" value={perfil.genero} />

@@ -55,6 +55,22 @@ afterEach(() => {
 });
 
 describe('Login — validação de credenciais', () => {
+  it('mantém o usuário oculto por padrão e permite revelá-lo', async () => {
+    const user = userEvent.setup();
+    renderLogin();
+    const campoUsuario = screen.getByLabelText('Usuário');
+
+    await user.type(campoUsuario, '12345678901');
+    expect(campoUsuario).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar usuário' }));
+    expect(campoUsuario).toHaveAttribute('type', 'text');
+    expect(campoUsuario).toHaveValue('12345678901');
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar usuário' }));
+    expect(campoUsuario).toHaveAttribute('type', 'password');
+  });
+
   it('permite mostrar e ocultar a senha digitada', async () => {
     const user = userEvent.setup();
     renderLogin();

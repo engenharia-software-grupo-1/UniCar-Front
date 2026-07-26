@@ -63,7 +63,7 @@ function Hero() {
             </Link>
           </div>
           <div className="unicar-stats">
-            <span><strong>178</strong> estudantes pesquisados</span>
+            <span><strong>179</strong> estudantes pesquisados</span>
             <span><strong>80%</strong> querem usar o app</span>
             <span><strong>100%</strong> perfis validados</span>
           </div>

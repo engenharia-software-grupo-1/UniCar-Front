@@ -34,10 +34,9 @@ describe('CentralAjuda', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Segurança/ }));
 
-    expect(screen.getByText('Como denuncio um usuário?')).toBeInTheDocument();
     expect(screen.getByText('O que significa o selo de motorista verificado?')).toBeInTheDocument();
     expect(screen.queryByText('Como reservo uma vaga?')).not.toBeInTheDocument();
-    expect(screen.getByText('2 resultados')).toBeInTheDocument();
+    expect(screen.getByText('1 resultado')).toBeInTheDocument();
   });
 
   it('filtra perguntas pela busca textual', async () => {

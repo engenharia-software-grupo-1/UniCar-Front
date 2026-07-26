@@ -14,4 +14,21 @@ describe('obterFotoPerfil', () => {
   it('não interpreta iniciais como se fossem uma imagem', () => {
     expect(obterFotoPerfil({ avatar: 'MA' })).toBe('');
   });
+
+  it('aceita http (sem "s") como protocolo válido', () => {
+    expect(obterFotoPerfil({ fotoUrl: 'http://cdn.unicar.test/ana.jpg' })).toBe(
+      'http://cdn.unicar.test/ana.jpg',
+    );
+  });
+
+  it('rejeita "data:image/" ou "https://" quando não estão no início do valor', () => {
+    expect(obterFotoPerfil({ fotoUrl: 'xxxdata:image/png;base64,abc' })).toBe('');
+    expect(obterFotoPerfil({ fotoUrl: 'texto-antes-https://cdn.test/ana.jpg' })).toBe('');
+  });
+
+  it('remove espaços em volta do valor antes de validar e ao retornar', () => {
+    expect(obterFotoPerfil({ fotoUrl: '   https://cdn.unicar.test/ana.jpg   ' })).toBe(
+      'https://cdn.unicar.test/ana.jpg',
+    );
+  });
 });

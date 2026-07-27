@@ -65,7 +65,7 @@ describe('Login — validação de credenciais', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mostrar usuário' }));
     expect(campoUsuario).toHaveAttribute('type', 'text');
-    expect(campoUsuario).toHaveValue('12345678901');
+    expect(campoUsuario).toHaveValue('123.456.789-01');
 
     await user.click(screen.getByRole('button', { name: 'Ocultar usuário' }));
     expect(campoUsuario).toHaveAttribute('type', 'password');
@@ -137,11 +137,12 @@ describe('Login — autenticação bem-sucedida', () => {
   it('chama login com o usuário sem espaços em volta e a senha', async () => {
     renderLogin();
 
-    await preencherEEntrar('  121110111  ', 'segredo');
+    await preencherEEntrar('12345678901', 'segredo');
 
     await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Usuário')).toHaveValue('123.456.789-01');
     expect(login).toHaveBeenCalledWith({
-      usuario: '121110111',
+      usuario: '12345678901',
       senha: 'segredo',
     });
     expect(screen.getByLabelText('Senha')).toHaveValue('');

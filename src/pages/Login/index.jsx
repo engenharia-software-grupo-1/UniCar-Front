@@ -6,6 +6,15 @@ import { hasAcceptedTerms } from '../../services/termsService.js';
 import Logo from '../../components/common/Logo.jsx';
 import './style.css';
 
+function formatarCpf(valor) {
+  const digitos = valor.replace(/\D/g, '').slice(0, 11);
+
+  return digitos
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4');
+}
+
 function Login() {
   const navigate = useNavigate();
 
@@ -21,7 +30,7 @@ function Login() {
 
     setErro('');
 
-    const usuarioNormalizado = usuario.trim();
+    const usuarioNormalizado = usuario.replace(/\D/g, '');
 
     if (!usuarioNormalizado && !senha) {
       setErro('Informe usuário e senha institucional.');
@@ -86,10 +95,11 @@ function Login() {
               label="Usuário"
               type={usuarioVisivel ? 'text' : 'password'}
               value={usuario}
-              onChange={setUsuario}
-              placeholder="121110000"
+              onChange={(valor) => setUsuario(formatarCpf(valor))}
+              placeholder="000.000.000-00"
               autoComplete="username"
               inputMode="numeric"
+              maxLength={14}
               disabled={loading}
               endAdornment={(
                 <button
@@ -175,6 +185,7 @@ function Field({
   placeholder,
   autoComplete,
   inputMode,
+  maxLength,
   disabled = false,
   endAdornment,
 }) {
@@ -195,6 +206,7 @@ function Field({
           placeholder={placeholder}
           autoComplete={autoComplete}
           inputMode={inputMode}
+          maxLength={maxLength}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />

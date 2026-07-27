@@ -74,6 +74,26 @@ describe('PerfilPublico — carregamento', () => {
     expect(screen.getByText('Este usuário ainda não recebeu avaliações.')).toBeInTheDocument();
   });
 
+  it('usa os dados da conversa quando a API do perfil falha', async () => {
+    obterPerfilPublicoUsuario.mockRejectedValue(new Error('Erro interno no servidor.'));
+
+    renderPagina({
+      usuarioId: '42',
+      state: {
+        perfilFallback: {
+          id: 42,
+          nome: 'Marina Souza',
+          curso: 'Ciência da Computação',
+        },
+      },
+    });
+
+    expect(await screen.findByText('Marina Souza')).toBeInTheDocument();
+    expect(screen.getByText('Ciência da Computação')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(obterPerfilPublicoUsuario).toHaveBeenCalledWith('42');
+  });
+
   it('usa a inicial do nome quando não há foto', async () => {
     obterPerfilPublicoUsuario.mockResolvedValue({ ...PERFIL_BASE, fotoUrl: undefined });
 

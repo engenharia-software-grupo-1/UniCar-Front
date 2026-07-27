@@ -21,13 +21,20 @@ function PerfilPublico() {
     let ativo = true;
 
     async function carregarPerfil() {
+      const perfilFallback = location.state?.perfilFallback;
+
+      if (!/^\d+$/.test(String(usuarioId)) && perfilFallback) {
+        setPerfil(normalizarPerfilFallback(perfilFallback));
+        setCarregando(false);
+        return;
+      }
+
       try {
         setCarregando(true);
         setErro('');
         const dados = await obterPerfilPublicoUsuario(usuarioId);
 
         if (ativo) {
-          const perfilFallback = location.state?.perfilFallback;
           setPerfil(
             dados.nome === 'Usuário UniCar' && perfilFallback
               ? {
@@ -42,7 +49,11 @@ function PerfilPublico() {
         }
       } catch (error) {
         if (ativo) {
-          setErro(error.message || 'Nao foi possivel carregar o perfil.');
+          if (perfilFallback) {
+            setPerfil(normalizarPerfilFallback(perfilFallback));
+          } else {
+            setErro(error.message || 'Nao foi possivel carregar o perfil.');
+          }
         }
       } finally {
         if (ativo) {
@@ -187,6 +198,22 @@ function PerfilPublico() {
       )}
     </main>
   );
+}
+
+function normalizarPerfilFallback(perfil = {}) {
+  return {
+    id: perfil.id ?? perfil.usuarioId ?? '',
+    nome: perfil.nome ?? perfil.nomeCompleto ?? 'Usuário UniCar',
+    curso: perfil.curso ?? perfil.nomeCurso ?? 'Não informado',
+    instituicao: 'UFCG',
+    verificado: Boolean(perfil.verificado ?? perfil.motoristaVerificado),
+    avaliacao: Number(perfil.reputacao ?? perfil.avaliacao ?? 0),
+    quantidadeCaronas: Number(perfil.quantidadeCaronas ?? 0),
+    fotoUrl: perfil.fotoUrl ?? perfil.linkFoto ?? '',
+    membroDesde: perfil.membroDesde ?? new Date().getFullYear(),
+    biografia: perfil.biografia ?? 'Membro da comunidade UniCar.',
+    avaliacoes: Array.isArray(perfil.avaliacoes) ? perfil.avaliacoes : [],
+  };
 }
 
 function formatarData(valor) {

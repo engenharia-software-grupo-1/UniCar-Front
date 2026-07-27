@@ -1,6 +1,7 @@
 import { apiRequest } from './api.js';
 import { shouldUseLocalDataMocks } from './apiConfig.js';
 import { getSession } from './authService.js';
+import { obterFotoPerfil } from '../utils/fotoPerfil.js';
 
 const MOCK_BLOCKED_USERS_KEY = 'unicar.mock.usuariosBloqueados';
 const MOCK_BLOCKED_USERS_VERSION_KEY = 'unicar.mock.usuariosBloqueados.version';
@@ -186,7 +187,7 @@ function isUsuarioJaBloqueado(error) {
 
 function toBlockedUser(usuario) {
   const nome = usuario.nomeCompleto || usuario.nome || usuario.name || 'Usuário';
-  const fotoUrl = usuario.fotoUrl || usuario.linkFoto || usuario.fotoPerfil || usuario.avatarUrl || '';
+  const fotoUrl = obterFotoPerfil(usuario);
 
   return {
     id: usuario.id ?? usuario.usuarioId ?? usuario.userId ?? '',

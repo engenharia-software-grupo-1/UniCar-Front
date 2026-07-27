@@ -1,4 +1,5 @@
 import { apiRequest } from './api.js';
+import { obterFotoPerfil } from '../utils/fotoPerfil.js';
 
 export async function obterPerfilPublicoUsuario(usuarioId) {
   const perfil = await apiRequest(
@@ -24,15 +25,3 @@ function normalizarPerfil(perfil = {}) {
   };
 }
 
-function obterFotoPerfil(perfil) {
-  const foto =
-    perfil.fotoUrl ??
-    perfil.linkFoto ??
-    perfil.fotoPerfil ??
-    perfil.fotoPerfilUrl ??
-    perfil.avatarUrl ??
-    perfil.urlImagem ??
-    '';
-
-  return /^https?:\/\/\S+$/i.test(String(foto)) ? foto : '';
-}

@@ -1,6 +1,7 @@
 import { getSession } from './authService.js';
 import { apiRequest } from './api.js';
 import { API_BASE_URL, shouldUseLocalDataMocks, shouldUseMocks } from './apiConfig.js';
+import { obterFotoPerfil } from '../utils/fotoPerfil.js';
 
 const AVALIACOES_RECEBIDAS_ENDPOINT = `${API_BASE_URL}/usuarios/me/avaliacoes`;
 const MOCK_AVALIACOES_RECEBIDAS = [
@@ -131,7 +132,7 @@ export async function listarAvaliacoesPendentes(caronaId) {
   }
 
   return participantes.map((participante) => {
-    const fotoUrl = participante.linkFoto || participante.fotoUrl;
+    const fotoUrl = obterFotoPerfil(participante);
 
     return {
       id: participante.usuarioId,
@@ -151,13 +152,7 @@ function normalizarAvaliacao(avaliacao = {}) {
     avaliacao.avaliador?.usuarioId ??
     avaliacao.usuario?.id ??
     avaliacao.usuario?.usuarioId;
-  const fotoUrl =
-    avaliacao.fotoUrl ??
-    avaliacao.linkFoto ??
-    avaliacao.avaliador?.linkFoto ??
-    avaliacao.avaliador?.fotoUrl ??
-    avaliacao.usuario?.linkFoto ??
-    '';
+  const fotoUrl = obterFotoPerfil(avaliacao);
 
   return {
     id:

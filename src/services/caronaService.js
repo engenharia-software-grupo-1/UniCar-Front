@@ -2,6 +2,7 @@ import { apiRequest } from './api.js';
 import { shouldUseDevelopmentFallbacks, shouldUseLocalDataMocks } from './apiConfig.js';
 import { listarReservasAceitas } from './reservaService.js';
 import { expandirDatasDaRecorrencia } from '../utils/recorrencia.js';
+import { obterFotoPerfil } from '../utils/fotoPerfil.js';
 
 export async function listarCursosAtivos() {
   const resposta = await apiRequest('/caronas/cursos');
@@ -826,9 +827,7 @@ function ajustarCaronaMotorista(carona = {}) {
       ...((motorista.curso || motorista.nomeCurso || motorista.course)
         ? { curso: motorista.curso || motorista.nomeCurso || motorista.course }
         : {}),
-      ...((motorista.fotoUrl || motorista.linkFoto || motorista.fotoPerfil || motorista.avatarUrl)
-        ? { fotoUrl: motorista.fotoUrl || motorista.linkFoto || motorista.fotoPerfil || motorista.avatarUrl }
-        : {}),
+      ...(obterFotoPerfil(motorista) ? { fotoUrl: obterFotoPerfil(motorista) } : {}),
       avaliacao: motorista.avaliacao ?? motorista.rating ?? '',
     },
     veiculo: {
@@ -856,9 +855,7 @@ function normalizarPassageiros(passageiros) {
     id: passageiro.usuarioId ?? passageiro.userId ?? passageiro.id ?? index,
     reservaId: getReservaId(passageiro),
     nome: passageiro.nome || passageiro.nomeCompleto || passageiro.name || 'Passageiro',
-    ...((passageiro.fotoUrl || passageiro.linkFoto || passageiro.fotoPerfil || passageiro.avatarUrl)
-      ? { fotoUrl: passageiro.fotoUrl || passageiro.linkFoto || passageiro.fotoPerfil || passageiro.avatarUrl }
-      : {}),
+    ...(obterFotoPerfil(passageiro) ? { fotoUrl: obterFotoPerfil(passageiro) } : {}),
     curso: passageiro.curso || passageiro.nomeCurso || passageiro.course || 'Comunidade UFCG',
     avaliacao: passageiro.avaliacao ?? passageiro.rating ?? 4.8,
     status: normalizarStatusReserva(passageiro.status || passageiro.situacao),

@@ -1,15 +1,28 @@
 // As respostas da API variam entre fotoUrl, linkFoto e fotoPerfil. Centralizar
 // essa compatibilidade garante que todos os avatares mostrem a mesma foto.
 export function obterFotoPerfil(usuario = {}) {
-  const foto = [
-    usuario.fotoUrl,
-    usuario.linkFoto,
-    usuario.fotoPerfil,
-    usuario.fotoPerfilUrl,
-    usuario.avatarUrl,
-    usuario.urlImagem,
-    usuario.profileImage,
-  ].find((valor) => /^data:image\/|^https?:\/\//i.test(String(valor || '').trim()));
+  const pessoas = [
+    usuario,
+    usuario.usuario,
+    usuario.avaliador,
+    usuario.autor,
+    usuario.motorista,
+    usuario.passageiro,
+    usuario.participante,
+  ].filter(Boolean);
+
+  const foto = pessoas
+    .flatMap((pessoa) => [
+      pessoa.fotoUrl,
+      pessoa.linkFoto,
+      pessoa.fotoPerfil,
+      pessoa.fotoPerfilUrl,
+      pessoa.avatarUrl,
+      pessoa.urlImagem,
+      pessoa.profileImage,
+      pessoa.imagemPerfil,
+    ])
+    .find((valor) => /^data:image\/|^blob:|^https?:\/\//i.test(String(valor || '').trim()));
 
   return String(foto || '').trim();
 }

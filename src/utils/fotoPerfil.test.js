@@ -14,4 +14,15 @@ describe('obterFotoPerfil', () => {
   it('não interpreta iniciais como se fossem uma imagem', () => {
     expect(obterFotoPerfil({ avatar: 'MA' })).toBe('');
   });
+
+  it('encontra a foto em objetos aninhados retornados pela API', () => {
+    expect(obterFotoPerfil({
+      usuario: { fotoPerfilUrl: 'https://cdn.unicar.test/usuario.jpg' },
+    })).toBe('https://cdn.unicar.test/usuario.jpg');
+  });
+
+  it('aceita URLs blob usadas no preview da foto', () => {
+    expect(obterFotoPerfil({ imagemPerfil: 'blob:http://localhost/foto' }))
+      .toBe('blob:http://localhost/foto');
+  });
 });

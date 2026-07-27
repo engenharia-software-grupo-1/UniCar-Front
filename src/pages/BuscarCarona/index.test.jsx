@@ -87,6 +87,7 @@ describe('carregamento inicial', () => {
       expect(buscarCaronas).toHaveBeenLastCalledWith({
         origemCoordenadas: { latitude: -7.22, longitude: -35.88 },
         destinoCoordenadas: { latitude: -7.21, longitude: -35.9 },
+        raioKm: 1,
       }),
     );
 
@@ -264,7 +265,7 @@ describe('realizarBusca', () => {
         destinoCoordenadas: { latitude: -7.21, longitude: -35.9 },
         curso: 'Qualquer',
         genero: 'Qualquer',
-        raioKm: 5,
+        raioKm: 1,
         dataHoraSaida: undefined,
       }),
     );
@@ -292,7 +293,7 @@ describe('realizarBusca', () => {
         destinoCoordenadas: null,
         curso: 'Direito',
         genero: 'Feminino',
-        raioKm: 5,
+        raioKm: 1,
         dataHoraSaida: undefined,
       }),
     );

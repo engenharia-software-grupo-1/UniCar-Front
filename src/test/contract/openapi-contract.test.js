@@ -91,6 +91,8 @@ const METODOS_CONTRATO = metodosDoContrato();
 // dívida conhecida. Ao resolver uma, remova-a daqui — o teste avisa se sobrar
 // entrada obsoleta.
 const DIVERGENCIAS_CONHECIDAS = {
+  // Usado para preencher o filtro de cursos, mas ainda ausente do YAML versionado.
+  'caronaService.js': ['/caronas/cursos'],
   // Implementado em UsuarioController, mas ainda ausente do YAML versionado no backend.
   'profileService.js': ['/usuarios/me/foto'],
 };

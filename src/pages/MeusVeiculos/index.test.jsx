@@ -3,6 +3,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
+const navigateMock = vi.fn();
+
+vi.mock('react-router-dom', async () => {
+  const real = await vi.importActual('react-router-dom');
+  return { ...real, useNavigate: () => navigateMock };
+});
+
 // Mocka o serviço para isolar o comportamento do componente.
 vi.mock('../../services/vehicleService.js', () => ({
   listarVeiculos: vi.fn(),
@@ -25,9 +32,9 @@ const VEICULOS = [
   { id: 2, modelo: 'CG 160', placa: 'XYZ9A87', cor: 'Preta', tipo: 'moto' },
 ];
 
-function renderPagina() {
+function renderPagina({ state } = {}) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/meus-veiculos', state }]}>
       <MeusVeiculos />
     </MemoryRouter>,
   );
@@ -100,6 +107,29 @@ describe('carregamento e listagem', () => {
 
     expect(await screen.findByText('Onix')).toBeInTheDocument();
     expect(listarVeiculos).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('erro de carregamento — ação alternativa', () => {
+  it('"Voltar para o perfil" navega para /perfil', async () => {
+    const user = userEvent.setup();
+    listarVeiculos.mockRejectedValue(new Error('Falha ao carregar'));
+
+    renderPagina();
+
+    await user.click(await screen.findByRole('button', { name: 'Voltar para o perfil' }));
+
+    expect(navigateMock).toHaveBeenCalledWith('/perfil');
+  });
+});
+
+describe('abertura automática do cadastro via navegação', () => {
+  it('abre o formulário de cadastro quando o state pede abrirCadastro', async () => {
+    listarVeiculos.mockResolvedValue([]);
+
+    renderPagina({ state: { abrirCadastro: true } });
+
+    expect(await screen.findByRole('heading', { name: 'Cadastrar veículo' })).toBeInTheDocument();
   });
 });
 
@@ -212,6 +242,57 @@ describe('criação e edição', () => {
 
     expect(await screen.findByText('Placa já cadastrada')).toBeInTheDocument();
   });
+
+  it('alterna de volta para "Carro" depois de escolher "Moto"', async () => {
+    renderPagina();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cadastrar veículo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Moto' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Carro' }));
+
+    expect(screen.getByRole('button', { name: 'Carro' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('ao voltar para a lista com "retorno" no state (sem edição), navega de volta com o rascunho', async () => {
+    listarVeiculos.mockResolvedValue([]);
+
+    renderPagina({
+      state: { retorno: '/ofertar-carona', ofertaRascunho: { passo: 1 } },
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cadastrar veículo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(navigateMock).toHaveBeenCalledWith('/ofertar-carona', {
+      state: { ofertaRascunho: { passo: 1 } },
+    });
+  });
+
+  it('ao cadastrar com "retorno" no state, navega de volta com o rascunho atualizado', async () => {
+    listarVeiculos.mockResolvedValue([]);
+    criarVeiculo.mockResolvedValue({ id: 9, modelo: 'Onix', placa: 'ABC1D23', tipo: 'carro' });
+
+    renderPagina({
+      state: { retorno: '/ofertar-carona', ofertaRascunho: { passo: 1 } },
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cadastrar veículo' }));
+    await preencherForm({ modelo: 'Onix', placa: 'ABC1D23', cor: 'Prata' });
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() =>
+      expect(navigateMock).toHaveBeenCalledWith('/ofertar-carona', {
+        replace: true,
+        state: {
+          ofertaRascunho: {
+            passo: 2,
+            tipoVeiculo: 'carro',
+            veiculoId: '9',
+          },
+        },
+      }),
+    );
+  });
 });
 
 describe('exclusão', () => {
@@ -242,6 +323,22 @@ describe('exclusão', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
 
     expect(deletarVeiculo).not.toHaveBeenCalled();
+  });
+
+  it('mostra o erro quando a exclusão falha', async () => {
+    listarVeiculos.mockResolvedValue(VEICULOS);
+    deletarVeiculo.mockRejectedValue(new Error('Veículo vinculado a uma carona.'));
+
+    renderPagina();
+
+    const [excluir] = await screen.findAllByRole('button', { name: 'Excluir' });
+    await userEvent.click(excluir);
+
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+
+    expect(await screen.findByText('Veículo vinculado a uma carona.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 

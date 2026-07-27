@@ -282,3 +282,93 @@ describe('tratamento de erro', () => {
     ).rejects.toThrow('Não foi possível conectar ao servidor. Tente novamente.');
   });
 });
+
+describe('formatos alternativos de resposta em listarVeiculos', () => {
+  beforeEach(() => comSessao());
+
+  it('aceita resposta paginada ({ content: [...] })', async () => {
+    fetch.mockResolvedValue(respostaJson({ content: [{ id: 1, tipoVeiculo: 'CARRO' }] }));
+
+    await expect(listarVeiculos()).resolves.toEqual([{ id: 1, tipo: 'carro' }]);
+  });
+
+  it('aceita resposta agrupada ({ veiculos: [...] })', async () => {
+    fetch.mockResolvedValue(respostaJson({ veiculos: [{ id: 2, tipoVeiculo: 'MOTO' }] }));
+
+    await expect(listarVeiculos()).resolves.toEqual([{ id: 2, tipo: 'moto' }]);
+  });
+
+  it('rejeita formato de resposta desconhecido', async () => {
+    fetch.mockResolvedValue(respostaJson({ algoInesperado: true }));
+
+    await expect(listarVeiculos()).rejects.toThrow(
+      'A resposta de veículos veio em um formato inesperado.',
+    );
+  });
+});
+
+describe('modo mock (VITE_ENABLE_MOCKS=true)', () => {
+  beforeEach(() => {
+    vi.stubEnv('MODE', 'test');
+    vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
+  });
+
+  it('lista, cadastra, atualiza e remove sem nenhuma chamada de rede', async () => {
+    await expect(listarVeiculos()).resolves.toEqual([]);
+
+    const criado = await criarVeiculo({ modelo: 'Onix', placa: 'ABC1D23', cor: 'Prata', tipo: 'carro' });
+    expect(criado).toMatchObject({ modelo: 'Onix', placa: 'ABC1D23' });
+
+    await expect(listarVeiculos()).resolves.toEqual([criado]);
+    await expect(obterVeiculo(criado.id)).resolves.toEqual(criado);
+
+    const atualizado = await atualizarVeiculo(criado.id, {
+      modelo: 'Onix Plus', placa: 'ABC1D23', cor: 'Preto', tipo: 'carro',
+    });
+    expect(atualizado.modelo).toBe('Onix Plus');
+
+    await deletarVeiculo(criado.id);
+    await expect(listarVeiculos()).resolves.toEqual([]);
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejeita cadastrar com placa já usada', async () => {
+    await criarVeiculo({ modelo: 'Onix', placa: 'ABC1D23', cor: 'Prata', tipo: 'carro' });
+
+    await expect(
+      criarVeiculo({ modelo: 'HB20', placa: 'ABC1D23', cor: 'Branco', tipo: 'carro' }),
+    ).rejects.toThrow('Placa já cadastrada');
+  });
+
+  it('rejeita atualizar/buscar/remover um id inexistente', async () => {
+    await expect(obterVeiculo(999)).rejects.toThrow('Veículo não encontrado.');
+    await expect(
+      atualizarVeiculo(999, { modelo: 'A', placa: 'ABC1D23', cor: 'Preto', tipo: 'carro' }),
+    ).rejects.toThrow('Veículo não encontrado.');
+    await expect(deletarVeiculo(999)).rejects.toThrow('Veículo não encontrado.');
+  });
+
+  it('rejeita atualizar para a placa de outro veículo já cadastrado', async () => {
+    await criarVeiculo({ modelo: 'Onix', placa: 'ABC1D23', cor: 'Prata', tipo: 'carro' });
+    const segundo = await criarVeiculo({ modelo: 'HB20', placa: 'XYZ9A87', cor: 'Branco', tipo: 'carro' });
+
+    await expect(
+      atualizarVeiculo(segundo.id, { modelo: 'HB20', placa: 'ABC1D23', cor: 'Branco', tipo: 'carro' }),
+    ).rejects.toThrow('Placa já cadastrada');
+  });
+
+  it('reseta os dados salvos quando a versão do cache mudou', async () => {
+    localStorage.setItem('unicar.mock.veiculos.version', 'versao-antiga');
+    localStorage.setItem('unicar.mock.veiculos', JSON.stringify([{ id: 1, modelo: 'Fantasma' }]));
+
+    await expect(listarVeiculos()).resolves.toEqual([]);
+  });
+
+  it('reseta os dados salvos quando o JSON local está corrompido', async () => {
+    localStorage.setItem('unicar.mock.veiculos.version', 'com-tipo-v2');
+    localStorage.setItem('unicar.mock.veiculos', '{ não é json');
+
+    await expect(listarVeiculos()).resolves.toEqual([]);
+  });
+});

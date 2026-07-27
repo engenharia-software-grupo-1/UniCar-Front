@@ -1192,4 +1192,88 @@ describe('buscarSugestoesDeCaronas', () => {
     expect(sugestoes.some((carona) => carona.motorista.id === 99)).toBe(false);
     expect(sugestoes[0].motorista.curso).toBe('Computação');
   });
+
+  it('não sugere nada no modo mock (não há de quem sugerir)', async () => {
+    vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
+
+    const { buscarSugestoesDeCaronas } = await importarService();
+
+    await expect(buscarSugestoesDeCaronas()).resolves.toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('modo mock: demais funções (VITE_ENABLE_MOCKS)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
+  });
+
+  it('buscarProximaCarona simulado devolve a carona simulada mais próxima como MOTORISTA', async () => {
+    const { buscarProximaCarona } = await importarService();
+
+    const proxima = await buscarProximaCarona();
+
+    expect(proxima).toMatchObject({ papel: 'MOTORISTA', destino: 'UFCG' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('buscarCaronas simulado filtra por origem, destino, gênero e curso', async () => {
+    const { buscarCaronas } = await importarService();
+
+    const porOrigem = await buscarCaronas({ origem: 'bodocongó' });
+    expect(porOrigem.every((c) => c.origem.toLowerCase().includes('bodocongó'))).toBe(true);
+
+    const porDestino = await buscarCaronas({ destino: 'ufcg' });
+    expect(porDestino.length).toBeGreaterThan(0);
+
+    const porGenero = await buscarCaronas({ genero: 'Feminino' });
+    expect(porGenero.every((c) => c.motorista.genero === 'Feminino')).toBe(true);
+
+    const porCurso = await buscarCaronas({ curso: 'Computação' });
+    expect(porCurso.every((c) => String(c.motorista.curso).includes('Computação'))).toBe(true);
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('iniciarCarona e finalizarCarona simulados atualizam o status no store', async () => {
+    const { iniciarCarona, finalizarCarona, listarMinhasCaronas } = await importarService();
+
+    await iniciarCarona(10);
+    let caronas = await listarMinhasCaronas();
+    expect(caronas.find((c) => c.id === 10).status).toBe('EM_ANDAMENTO');
+
+    await finalizarCarona(10);
+    caronas = await listarMinhasCaronas();
+    expect(caronas.find((c) => c.id === 10).status).toBe('FINALIZADA');
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('removerReservaCarona simulado remove o passageiro da carona', async () => {
+    const { removerReservaCarona, obterCarona } = await importarService();
+    const carona = await obterCarona(10);
+    const [passageiro] = carona.passageiros;
+
+    await removerReservaCarona(10, passageiro.reservaId ?? passageiro.id);
+
+    const atualizada = await obterCarona(10);
+    expect(atualizada.passageiros).toHaveLength(carona.passageiros.length - 1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('removerReservaCarona simulado devolve REMOVIDA quando a carona não existe', async () => {
+    const { removerReservaCarona } = await importarService();
+
+    await expect(removerReservaCarona(99999, 1)).resolves.toEqual({ id: 1, status: 'REMOVIDA' });
+  });
+});
+
+describe('removerReservaCarona — validação', () => {
+  it('rejeita sem caronaId ou reservaId, sem chamar a rede', async () => {
+    const { removerReservaCarona } = await importarService();
+
+    await expect(removerReservaCarona(null, 5)).rejects.toThrow('Reserva inválida.');
+    await expect(removerReservaCarona(10, null)).rejects.toThrow('Reserva inválida.');
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

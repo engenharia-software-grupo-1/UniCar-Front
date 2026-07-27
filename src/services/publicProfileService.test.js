@@ -79,4 +79,62 @@ describe('obterPerfilPublicoUsuario', () => {
       expect.any(Object),
     );
   });
+
+  it('preenche todos os valores padrão quando a API devolve o mínimo possível', async () => {
+    fetch.mockResolvedValue(respostaJson({}));
+
+    const perfil = await obterPerfilPublicoUsuario(1);
+
+    expect(perfil).toMatchObject({
+      id: '',
+      nome: 'Usuário UniCar',
+      curso: 'Não informado',
+      instituicao: 'UFCG',
+      verificado: false,
+      avaliacao: 0,
+      quantidadeCaronas: 0,
+      fotoUrl: '',
+      biografia: 'Membro da comunidade UniCar.',
+      avaliacoes: [],
+    });
+    expect(perfil.membroDesde).toBe(new Date().getFullYear());
+  });
+
+  it('marca como verificado quando motoristaVerificado vem true', () => {
+    fetch.mockResolvedValue(respostaJson({ id: 1, motoristaVerificado: true }));
+
+    return expect(obterPerfilPublicoUsuario(1)).resolves.toMatchObject({ verificado: true });
+  });
+
+  it('mantém a lista de avaliações quando a API devolve um array e ignora quando não é array', async () => {
+    fetch.mockResolvedValueOnce(respostaJson({ id: 1, avaliacoes: [{ nota: 5 }] }));
+    await expect(obterPerfilPublicoUsuario(1)).resolves.toMatchObject({
+      avaliacoes: [{ nota: 5 }],
+    });
+
+    fetch.mockResolvedValueOnce(respostaJson({ id: 1, avaliacoes: 'não é uma lista' }));
+    await expect(obterPerfilPublicoUsuario(1)).resolves.toMatchObject({ avaliacoes: [] });
+  });
+
+  it('rejeita a foto quando não é uma URL http(s) bem formada', async () => {
+    fetch.mockResolvedValueOnce(respostaJson({ id: 1, fotoUrl: 'ftp://cdn.exemplo.com/ana.jpg' }));
+    await expect(obterPerfilPublicoUsuario(1)).resolves.toMatchObject({ fotoUrl: '' });
+
+    fetch.mockResolvedValueOnce(respostaJson({ id: 1, fotoUrl: 'https://cdn.exemplo.com/ana.jpg com espaço' }));
+    await expect(obterPerfilPublicoUsuario(1)).resolves.toMatchObject({ fotoUrl: '' });
+  });
+
+  it('aceita http (sem "s") como protocolo válido para a foto', async () => {
+    fetch.mockResolvedValue(respostaJson({ id: 1, fotoUrl: 'http://cdn.exemplo.com/ana.jpg' }));
+
+    await expect(obterPerfilPublicoUsuario(1)).resolves.toMatchObject({
+      fotoUrl: 'http://cdn.exemplo.com/ana.jpg',
+    });
+  });
+
+  it('rejeita a foto quando "https://" não está no início do valor', async () => {
+    fetch.mockResolvedValue(respostaJson({ id: 1, fotoUrl: 'xhttps://cdn.exemplo.com/ana.jpg' }));
+
+    await expect(obterPerfilPublicoUsuario(1)).resolves.toMatchObject({ fotoUrl: '' });
+  });
 });

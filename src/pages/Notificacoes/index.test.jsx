@@ -195,4 +195,128 @@ describe('Notificacoes', () => {
       within(modal).getByText('Acesse o UniCar para analisar a solicitação.'),
     ).toBeInTheDocument();
   });
+
+  it('fecha o modal de detalhes ao clicar em "Fechar"', async () => {
+    const user = userEvent.setup();
+    renderPagina();
+
+    await user.click(await screen.findByRole('button', { name: /Vaga confirmada/ }));
+    await user.click(screen.getByRole('button', { name: 'Fechar' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('não chama marcarComoLida ao abrir uma notificação já lida', async () => {
+    const user = userEvent.setup();
+    renderPagina();
+
+    await user.click(await screen.findByRole('button', { name: /Carona cancelada/ }));
+
+    expect(marcarNotificacaoComoLida).not.toHaveBeenCalled();
+    expect(marcarMensagensComoLidas).not.toHaveBeenCalled();
+  });
+
+  it('mostra o estado de erro e permite tentar de novo quando as duas fontes falham', async () => {
+    const user = userEvent.setup();
+    listarNotificacoes.mockRejectedValue(new Error('Serviço fora do ar'));
+    listarAlertasChatNaoLidas.mockResolvedValue([]);
+
+    renderPagina();
+
+    expect(await screen.findByText('Serviço fora do ar')).toBeInTheDocument();
+
+    listarNotificacoes.mockResolvedValue(NOTIFICACOES);
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    expect(await screen.findByText('Vaga confirmada')).toBeInTheDocument();
+  });
+
+  it('mantém o erro quando "Tentar novamente" também falha', async () => {
+    const user = userEvent.setup();
+    listarNotificacoes.mockRejectedValue(new Error('Serviço fora do ar'));
+    listarAlertasChatNaoLidas.mockResolvedValue([]);
+
+    renderPagina();
+    await screen.findByText('Serviço fora do ar');
+
+    listarNotificacoes.mockRejectedValue(new Error('Ainda fora do ar'));
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    expect(await screen.findByText('Ainda fora do ar')).toBeInTheDocument();
+  });
+
+  it('usa a mensagem padrão de erro quando a falha não traz mensagem', async () => {
+    listarNotificacoes.mockRejectedValue(new Error());
+    listarAlertasChatNaoLidas.mockResolvedValue([]);
+
+    renderPagina();
+
+    expect(
+      await screen.findByText('Não foi possível carregar as notificações.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('formatarDataAmigavel (via a data exibida no card)', () => {
+  // Datas relativas a "agora" (tempo real, sem mockar o relógio) — evita a
+  // interação instável entre fake timers e o polling assíncrono do RTL.
+  async function renderComData(dataHora) {
+    listarNotificacoes.mockResolvedValue([{
+      id: 1, titulo: 'Teste', mensagem: 'msg', detalhes: 'msg', dataHora, lida: false, tipo: 'lembrete',
+    }]);
+    renderPagina();
+    await screen.findByText('Teste');
+  }
+
+  it('mostra "agora" para menos de 1 minuto atrás', async () => {
+    await renderComData(new Date().toISOString());
+    expect(screen.getByText('agora')).toBeInTheDocument();
+  });
+
+  it('mostra "há N min" dentro da mesma hora', async () => {
+    await renderComData(new Date(Date.now() - 15 * 60000).toISOString());
+    expect(screen.getByText('há 15 min')).toBeInTheDocument();
+  });
+
+  it('mostra "há N h" no mesmo dia', async () => {
+    const agora = new Date();
+    const horasAtras = agora.getHours() >= 4 ? 4 : 1;
+    await renderComData(new Date(agora.getTime() - horasAtras * 3600000).toISOString());
+    expect(screen.getByText(`há ${horasAtras} h`)).toBeInTheDocument();
+  });
+
+  it('mostra "ontem" quando a data é o dia anterior', async () => {
+    const ontem = new Date();
+    ontem.setDate(ontem.getDate() - 1);
+    await renderComData(ontem.toISOString());
+    expect(screen.getByText('ontem')).toBeInTheDocument();
+  });
+
+  it('mostra "N dias" dentro da mesma semana', async () => {
+    const tresDiasAtras = new Date();
+    tresDiasAtras.setDate(tresDiasAtras.getDate() - 3);
+    await renderComData(tresDiasAtras.toISOString());
+    expect(screen.getByText('3 dias')).toBeInTheDocument();
+  });
+
+  it('mostra a data completa quando é mais antiga que uma semana', async () => {
+    await renderComData('2020-06-01T10:00:00-03:00');
+    expect(screen.getByText('01/06/2020, 10:00')).toBeInTheDocument();
+  });
+
+  it('mostra "Data não informada" para uma data inválida', async () => {
+    await renderComData('não-é-uma-data');
+    expect(screen.getByText('Data não informada')).toBeInTheDocument();
+  });
+
+  it('mostra "Hoje, HH:mm" para um horário futuro no mesmo dia (fora da janela de minutos/horas)', async () => {
+    const daquiA2Minutos = new Date(Date.now() + 2 * 60000);
+    await renderComData(daquiA2Minutos.toISOString());
+
+    const horaEsperada = new Intl.DateTimeFormat('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(daquiA2Minutos);
+    expect(screen.getByText(`Hoje, ${horaEsperada}`)).toBeInTheDocument();
+  });
 });

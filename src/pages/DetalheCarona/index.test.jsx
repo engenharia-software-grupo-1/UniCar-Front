@@ -85,6 +85,39 @@ beforeEach(() => {
   removerReservaCarona.mockResolvedValue(undefined);
 });
 
+describe('DetalheCarona — formatadores (valores ausentes/inválidos)', () => {
+  it('mostra "Não informado" quando saída, vagas e valor estão ausentes', async () => {
+    obterCarona.mockResolvedValue({
+      ...CARONA_BASE,
+      dataHoraSaida: '',
+      vagasDisponiveis: null,
+      quantidadeVagas: undefined,
+      valorContribuicao: '',
+    });
+
+    renderPagina();
+
+    await screen.findByText('Ponto de encontro');
+    expect(screen.getAllByText('Não informado').length).toBeGreaterThan(0);
+  });
+
+  it('mostra o valor bruto quando a data de saída não é válida', async () => {
+    obterCarona.mockResolvedValue({ ...CARONA_BASE, dataHoraSaida: 'data-invalida' });
+
+    renderPagina();
+
+    expect(await screen.findByText('data-invalida')).toBeInTheDocument();
+  });
+
+  it('mostra o valor como string quando a contribuição não é numérica', async () => {
+    obterCarona.mockResolvedValue({ ...CARONA_BASE, valorContribuicao: 'grátis' });
+
+    renderPagina();
+
+    expect(await screen.findByText('grátis')).toBeInTheDocument();
+  });
+});
+
 describe('DetalheCarona — observações do motorista', () => {
   it('exibe o curso do motorista logo abaixo do nome', async () => {
     obterCarona.mockResolvedValue(CARONA_BASE);
@@ -412,6 +445,18 @@ describe('DetalheCarona — responder solicitações (motorista)', () => {
     expect(recusarReserva).not.toHaveBeenCalled();
   });
 
+  it('abre direto na aba de passageiros quando state.abaInicial é "passageiros" (link de MinhasCaronas)', async () => {
+    obterCarona.mockResolvedValue(CARONA_MINHA);
+    listarReservasPendentesDaCarona.mockResolvedValue([SOLICITACAO]);
+
+    renderPagina({ state: { minhaCarona: true, abaInicial: 'passageiros' } });
+
+    await screen.findByRole('heading', { name: 'Você (motorista)' });
+    expect(await screen.findByText('Maria Souza')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Passageiros' })).toHaveClass('is-active');
+    expect(screen.queryByText('Matrícula validada pelo SIGAA')).not.toBeInTheDocument();
+  });
+
   it('mostra o endereço de embarque de cada passageiro (confirmado e pendente)', async () => {
     obterCarona.mockResolvedValue(CARONA_MINHA);
     listarReservasPendentesDaCarona.mockResolvedValue([
@@ -636,5 +681,72 @@ describe('DetalheCarona — remover reserva de passageiro confirmado (motorista)
     expect(
       await screen.findByText('Usuário não é o dono desta reserva'),
     ).toBeInTheDocument();
+  });
+
+  it('cancela a remoção pelo botão "Cancelar" (não some enquanto ainda removendo)', async () => {
+    obterCarona.mockResolvedValue({
+      ...CARONA_BASE,
+      passageiros: [{ id: 1, reservaId: 500, nome: 'Ana Clara', status: 'Confirmado' }],
+    });
+    getPerfilUsuarioAutenticado.mockResolvedValue({ id: 1 });
+
+    renderPagina({ state: { minhaCarona: true } });
+
+    await screen.findByRole('heading', { name: 'Você (motorista)' });
+    await userEvent.click(screen.getByRole('button', { name: 'Passageiros' }));
+    await userEvent.click(await screen.findByRole('button', { name: /remover reserva/i }));
+
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(removerReservaCarona).not.toHaveBeenCalled();
+  });
+});
+
+describe('DetalheCarona — bloquear usuário', () => {
+  it('bloqueia o motorista e mostra "Usuário bloqueado" no lugar do botão', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    obterCarona.mockResolvedValue(CARONA_BASE);
+
+    renderPagina();
+
+    await user.click(await screen.findByRole('button', { name: 'Bloquear' }));
+    const dialog = screen.getByRole('dialog', { name: 'Bloquear usuário' });
+    await user.click(within(dialog).getByRole('button', { name: /bloquear/i }));
+
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(await screen.findByText('Usuário bloqueado')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('cancela o bloqueio sem bloquear', async () => {
+    const user = userEvent.setup();
+    obterCarona.mockResolvedValue(CARONA_BASE);
+
+    renderPagina();
+
+    await user.click(await screen.findByRole('button', { name: 'Bloquear' }));
+    const dialog = screen.getByRole('dialog', { name: 'Bloquear usuário' });
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar modal' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bloquear' })).toBeInTheDocument();
+  });
+});
+
+describe('DetalheCarona — limpeza do location.state ao mostrar mensagem', () => {
+  it('limpa o state do histórico depois de mostrar a mensagem vinda da navegação', async () => {
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+    obterCarona.mockResolvedValue(CARONA_BASE);
+
+    renderPagina({ state: { mensagem: 'Reserva confirmada!' } });
+
+    await screen.findByText('Ponto de encontro');
+
+    expect(replaceStateSpy).toHaveBeenCalledWith({}, '');
+    replaceStateSpy.mockRestore();
   });
 });

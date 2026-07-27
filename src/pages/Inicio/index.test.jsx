@@ -20,16 +20,12 @@ vi.mock('../../services/profileService.js', () => ({
 
 vi.mock('../../services/caronaService.js', () => ({
   buscarProximaCarona: vi.fn(),
-  buscarSugestoesDeCaronas: vi.fn(),
 }));
 
 import Inicio from './index.jsx';
 import { getSession } from '../../services/authService.js';
 import { getPerfilUsuarioAutenticado } from '../../services/profileService.js';
-import {
-  buscarProximaCarona,
-  buscarSugestoesDeCaronas,
-} from '../../services/caronaService.js';
+import { buscarProximaCarona } from '../../services/caronaService.js';
 
 const PERFIL = {
   id: 1,
@@ -60,7 +56,6 @@ beforeEach(() => {
   getSession.mockReturnValue({ usuario: { nomeCompleto: 'Marina Souza Lima' } });
   getPerfilUsuarioAutenticado.mockResolvedValue(PERFIL);
   buscarProximaCarona.mockResolvedValue(null);
-  buscarSugestoesDeCaronas.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -101,17 +96,6 @@ describe('Inicio — carregamento resiliente (Promise.all)', () => {
 
     await waitFor(() =>
       expect(screen.getByText('Nenhuma carona futura')).toBeInTheDocument(),
-    );
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('não mostra erro quando buscarSugestoes falha (cai para lista vazia)', async () => {
-    buscarSugestoesDeCaronas.mockRejectedValue(new Error('backend fora'));
-
-    renderInicio();
-
-    await waitFor(() =>
-      expect(screen.getByText('Nenhuma sugestão encontrada.')).toBeInTheDocument(),
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -198,52 +182,86 @@ describe('Inicio — próxima carona', () => {
       within(emptyState).getByRole('link', { name: 'Ofertar carona' }),
     ).toBeInTheDocument();
   });
-});
 
-describe('Inicio — sugestões', () => {
-  it('lista as sugestões com nome do motorista e preço formatado', async () => {
-    buscarSugestoesDeCaronas.mockResolvedValue([
-      {
-        id: 1,
-        rota: 'Centro → UFCG',
-        horario: '07:15',
-        preco: 5,
-        motorista: { id: 3, nome: 'Ana Clara' },
-      },
-    ]);
+  it('mostra o horário já em HH:MM sem reformatar, e "Data não informada" para esse formato', async () => {
+    buscarProximaCarona.mockResolvedValue({ ...CARONA_PASSAGEIRO, horario: '07:15' });
 
     renderInicio();
 
-    const sugestao = await screen.findByText('Ana Clara');
-    const artigo = sugestao.closest('article');
-    expect(within(artigo).getByRole('link')).toHaveAttribute('href', '/caronas/1');
-    expect(within(artigo).getByText('Centro → UFCG')).toBeInTheDocument();
-    expect(within(artigo).getByText('07:15')).toBeInTheDocument();
-    // formatarPreco: número 5 → moeda BRL
-    expect(within(artigo).getByText(/R\$\s*5,00/)).toBeInTheDocument();
-    expect(buscarSugestoesDeCaronas).toHaveBeenCalledWith(PERFIL);
+    expect(await screen.findByText('07:15')).toBeInTheDocument();
+    expect(screen.getByText('Data não informada')).toBeInTheDocument();
   });
 
-  it('mostra "Nenhuma sugestão encontrada." quando a lista vem vazia', async () => {
-    buscarSugestoesDeCaronas.mockResolvedValue([]);
+  it('mostra "--:--" e "Data não informada" quando não há horário', async () => {
+    buscarProximaCarona.mockResolvedValue({ ...CARONA_PASSAGEIRO, horario: '' });
 
     renderInicio();
 
-    await waitFor(() =>
-      expect(
-        screen.getByText('Nenhuma sugestão encontrada.'),
-      ).toBeInTheDocument(),
-    );
+    expect(await screen.findByText('--:--')).toBeInTheDocument();
+    expect(screen.getByText('Data não informada')).toBeInTheDocument();
   });
 
-  it('mantém preço em string já formatada (não duplica R$)', async () => {
-    buscarSugestoesDeCaronas.mockResolvedValue([
-      { id: 2, rota: 'A → B', horario: '08:00', preco: 'R$ 7,50', motorista: { id: 4, nome: 'Bea' } },
-    ]);
+  it('mostra o valor original quando o horário não é uma data válida', async () => {
+    buscarProximaCarona.mockResolvedValue({ ...CARONA_PASSAGEIRO, horario: 'não-é-data' });
 
     renderInicio();
 
-    const artigo = (await screen.findByText('Bea')).closest('article');
-    expect(within(artigo).getByText('R$ 7,50')).toBeInTheDocument();
+    expect(await screen.findByText('não-é-data')).toBeInTheDocument();
+  });
+
+  it('mostra "Hoje" quando a viagem é no mesmo dia', async () => {
+    const agora = new Date();
+    buscarProximaCarona.mockResolvedValue({ ...CARONA_PASSAGEIRO, horario: agora.toISOString() });
+
+    renderInicio();
+
+    expect(await screen.findByText('Hoje')).toBeInTheDocument();
+  });
+
+  it('mostra "Amanhã" quando a viagem é no dia seguinte', async () => {
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    buscarProximaCarona.mockResolvedValue({ ...CARONA_PASSAGEIRO, horario: amanha.toISOString() });
+
+    renderInicio();
+
+    expect(await screen.findByText('Amanhã')).toBeInTheDocument();
+  });
+
+  it('não mostra a nota do motorista quando ele não tem avaliação', async () => {
+    buscarProximaCarona.mockResolvedValue({
+      ...CARONA_PASSAGEIRO,
+      motorista: { id: 9, nome: 'Lucas Prado' },
+    });
+
+    renderInicio();
+
+    await screen.findByText('Lucas Prado');
+    expect(screen.queryByText(/★|4\.\d/)).not.toBeInTheDocument();
+  });
+
+  it('usa as iniciais do motorista quando não há foto nem avatar pronto', async () => {
+    buscarProximaCarona.mockResolvedValue({
+      ...CARONA_PASSAGEIRO,
+      motorista: { id: 9, nome: 'Lucas Prado' },
+    });
+
+    renderInicio();
+
+    expect(await screen.findByText('LP')).toBeInTheDocument();
+  });
+
+  it('mostra a média do próprio usuário quando ele é o motorista', async () => {
+    buscarProximaCarona.mockResolvedValue({
+      ...CARONA_PASSAGEIRO,
+      papel: 'MOTORISTA',
+      motorista: undefined,
+    });
+
+    renderInicio();
+
+    expect(await screen.findByText('Você é motorista')).toBeInTheDocument();
+    // Como motorista, o card não mostra o bloco de "quem é o motorista".
+    expect(screen.queryByText('Lucas Prado')).not.toBeInTheDocument();
   });
 });

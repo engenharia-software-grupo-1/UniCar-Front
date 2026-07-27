@@ -103,4 +103,155 @@ describe('chatService', () => {
       tipo: 'chat',
     }]);
   });
+
+  it('não tem mensagens não lidas quando não há nenhum alerta', async () => {
+    fetch.mockResolvedValue(respostaJson([{ id: 9, mensagensNaoLidas: 0 }]));
+
+    await expect(chatService.temMensagensChatNaoLidas()).resolves.toBe(false);
+  });
+
+  it('lança 404 quando não existe chat para a reserva informada', async () => {
+    fetch.mockResolvedValue(respostaJson([{ id: 8, reservaId: 20 }]));
+
+    await expect(chatService.obterChatDaReserva(999)).rejects.toMatchObject({
+      message: 'Chat não encontrado para esta reserva.',
+      status: 404,
+    });
+  });
+
+  describe('listarAlertasChatNaoLidas — casos extras', () => {
+    it('retorna lista vazia sem chamar a rede quando não há usuário autenticado', async () => {
+      sessionStorage.clear();
+
+      await expect(chatService.listarAlertasChatNaoLidas()).resolves.toEqual([]);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('calcula a quantidade a partir das mensagens quando mensagensNaoLidas não é numérico', async () => {
+      fetch
+        .mockResolvedValueOnce(respostaJson([{ id: 9, reservaId: 77, nomeParticipante: 'Marina' }]))
+        .mockResolvedValueOnce(respostaJson([
+          { id: 1, remetenteId: 5, conteudo: 'Oi', lida: false, dataEnvio: '2026-07-19T09:00:00' },
+          { id: 2, remetenteId: 5, conteudo: 'Chegando', lida: false, dataEnvio: '2026-07-19T09:05:00' },
+          { id: 3, remetenteId: 1, conteudo: 'Minha msg', lida: false },
+        ]));
+
+      const [alerta] = await chatService.listarAlertasChatNaoLidas();
+
+      expect(alerta.mensagem).toBe('Chegando');
+      expect(alerta.dataHora).toBe('2026-07-19T09:05:00');
+    });
+
+    it('usa o texto no plural quando não há mensagem para mostrar e há mais de uma não lida', async () => {
+      fetch
+        .mockResolvedValueOnce(respostaJson([{ id: 9, reservaId: 77, nomeParticipante: 'Marina' }]))
+        .mockResolvedValueOnce(respostaJson([
+          { id: 1, remetenteId: 5, conteudo: '', lida: false },
+          { id: 2, remetenteId: 5, conteudo: '', lida: false },
+        ]));
+
+      const [alerta] = await chatService.listarAlertasChatNaoLidas();
+
+      expect(alerta.mensagem).toBe('Você recebeu 2 novas mensagens.');
+    });
+
+    it('filtra chats sem nenhuma mensagem não lida', async () => {
+      fetch.mockResolvedValueOnce(respostaJson([{ id: 9, reservaId: 77, mensagensNaoLidas: 0 }]));
+
+      await expect(chatService.listarAlertasChatNaoLidas()).resolves.toEqual([]);
+    });
+
+    it('ignora chats sem id', async () => {
+      fetch.mockResolvedValueOnce(respostaJson([{ reservaId: 77, mensagensNaoLidas: 3 }]));
+
+      await expect(chatService.listarAlertasChatNaoLidas()).resolves.toEqual([]);
+    });
+  });
+
+  describe('listarChats', () => {
+    it('enriquece cada chat com a última mensagem e calcula as não lidas', async () => {
+      fetch.mockImplementation((url) => {
+        if (url.endsWith('/chats')) {
+          return Promise.resolve(respostaJson([
+            { id: 9, reservaId: 77, nomeParticipante: 'Marina' },
+          ]));
+        }
+        if (url.endsWith('/chats/9/mensagens')) {
+          return Promise.resolve(respostaJson([
+            { id: 1, remetenteId: 5, conteudo: 'Oi', lida: false, dataEnvio: '2026-07-19T09:00:00' },
+            { id: 2, remetenteId: 1, conteudo: 'Oii', lida: true, dataEnvio: '2026-07-19T09:01:00' },
+          ]));
+        }
+        if (url.endsWith('/reservas/77')) {
+          return Promise.resolve(respostaJson({
+            carona: { id: 3, origem: 'Bodocongó', destino: 'UFCG' },
+          }));
+        }
+        throw new Error(`URL inesperada: ${url}`);
+      });
+
+      const [chat] = await chatService.listarChats();
+
+      expect(chat).toMatchObject({
+        id: 9,
+        caronaId: 3,
+        nomeParticipante: 'Marina',
+        origem: 'Bodocongó',
+        destino: 'UFCG',
+        ultimaMensagem: 'Oii',
+        mensagensNaoLidas: 1,
+      });
+    });
+
+    it('ordena os chats pela mensagem mais recente primeiro', async () => {
+      fetch.mockImplementation((url) => {
+        if (url.endsWith('/chats')) {
+          return Promise.resolve(respostaJson([
+            { id: 1, reservaId: 10, nomeParticipante: 'Antigo' },
+            { id: 2, reservaId: 20, nomeParticipante: 'Recente' },
+          ]));
+        }
+        if (url.endsWith('/chats/1/mensagens')) {
+          return Promise.resolve(respostaJson([
+            { id: 1, remetenteId: 1, conteudo: 'Oi', lida: true, dataEnvio: '2026-07-01T09:00:00' },
+          ]));
+        }
+        if (url.endsWith('/chats/2/mensagens')) {
+          return Promise.resolve(respostaJson([
+            { id: 2, remetenteId: 1, conteudo: 'Oi', lida: true, dataEnvio: '2026-07-19T09:00:00' },
+          ]));
+        }
+        if (url.includes('/reservas/')) {
+          return Promise.reject(new Error('sem reserva'));
+        }
+        throw new Error(`URL inesperada: ${url}`);
+      });
+
+      const chats = await chatService.listarChats();
+
+      expect(chats.map((chat) => chat.id)).toEqual([2, 1]);
+    });
+
+    it('usa o fallback de mensagensNaoLidas do resumo quando ainda não há mensagens', async () => {
+      fetch.mockImplementation((url) => {
+        if (url.endsWith('/chats')) {
+          return Promise.resolve(respostaJson([
+            { id: 5, reservaId: 50, nomeParticipante: 'Sem mensagens', mensagensNaoLidas: 3 },
+          ]));
+        }
+        if (url.endsWith('/chats/5/mensagens')) {
+          return Promise.resolve(respostaJson([]));
+        }
+        if (url.includes('/reservas/')) {
+          return Promise.reject(new Error('sem reserva'));
+        }
+        throw new Error(`URL inesperada: ${url}`);
+      });
+
+      const [chat] = await chatService.listarChats();
+
+      expect(chat.mensagensNaoLidas).toBe(3);
+      expect(chat.ultimaMensagem).toBe('Clique para abrir a conversa');
+    });
+  });
 });

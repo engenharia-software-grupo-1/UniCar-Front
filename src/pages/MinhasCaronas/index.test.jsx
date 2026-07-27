@@ -138,6 +138,35 @@ describe('carregamento e listagem', () => {
     expect(aviso.closest('article')).toHaveClass('carona-card--com-solicitacao');
   });
 
+  it('usa o plural e resume os solicitantes quando há mais de uma solicitação pendente', async () => {
+    listarMinhasCaronas.mockResolvedValue(CARONAS);
+    listarReservasPendentesDaCarona.mockResolvedValue([
+      {
+        id: 91,
+        caronaId: 10,
+        status: 'PENDENTE',
+        quantidadePassageiros: 1,
+        solicitante: { id: 7, nome: 'Rafael Costa' },
+      },
+      {
+        id: 92,
+        caronaId: 10,
+        status: 'PENDENTE',
+        quantidadePassageiros: 2,
+        solicitante: { id: 8, nome: 'Ana Lima' },
+      },
+    ]);
+
+    renderPagina();
+
+    expect(await screen.findByText('2 novas solicitações')).toBeInTheDocument();
+    expect(screen.getByText('3 passageiros aguardando sua resposta')).toBeInTheDocument();
+    expect(screen.getByText('Rafael Costa e mais 1')).toBeInTheDocument();
+
+    const aviso = screen.getByRole('link', { name: 'Ver 2 solicitações pendentes' });
+    expect(aviso).toHaveAttribute('href', '/minhas-caronas/10');
+  });
+
   it('mantém o texto completo da rota para o truncamento visual responsivo', async () => {
     listarMinhasCaronas.mockResolvedValue([{
       ...CARONAS[0],

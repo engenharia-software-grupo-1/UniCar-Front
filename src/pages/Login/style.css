@@ -121,6 +121,12 @@
   color: #8a97a8;
 }
 
+/* Evita duplicar o botão personalizado de mostrar/ocultar credenciais no Edge. */
+.field-input input::-ms-reveal,
+.field-input input::-ms-clear {
+  display: none;
+}
+
 .field-input input:-webkit-autofill,
 .field-input input:-webkit-autofill:hover,
 .field-input input:-webkit-autofill:focus,

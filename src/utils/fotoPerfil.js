@@ -22,7 +22,10 @@ export function obterFotoPerfil(usuario = {}) {
       pessoa.profileImage,
       pessoa.imagemPerfil,
     ])
-    .find((valor) => /^data:image\/|^blob:|^https?:\/\//i.test(String(valor || '').trim()));
+    .find((valor) => {
+      const url = String(valor || '').trim();
+      return /^(?:data:image\/|blob:|https?:\/\/)\S+$/i.test(url);
+    });
 
   return String(foto || '').trim();
 }

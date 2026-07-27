@@ -125,20 +125,6 @@ function EditarCarona() {
     return `${contribuicaoMax > 0 ? (valor / contribuicaoMax) * 100 : 0}%`;
   }, [form.valorContribuicao, contribuicaoMax]);
 
-  // O número de vagas participa do rateio. Se ele aumentar e reduzir o teto,
-  // mantém o valor do formulário dentro do limite que o backend aceitará.
-  useEffect(() => {
-    if (tetoContribuicao == null) return;
-
-    setForm((atual) => {
-      const valorAtual = Number(atual.valorContribuicao) || 0;
-      const valorAjustado = Math.min(valorAtual, contribuicaoMax);
-
-      return valorAjustado === valorAtual
-        ? atual
-        : { ...atual, valorContribuicao: valorAjustado };
-    });
-  }, [contribuicaoMax, tetoContribuicao]);
   const temAlteracoes = useMemo(() => {
     if (!formOriginal) {
       return false;
@@ -151,7 +137,11 @@ function EditarCarona() {
   }, [form, formOriginal]);
 
   function atualizar(campo, valor) {
-    setForm((atual) => ({ ...atual, [campo]: valor }));
+    setForm((atual) => (
+      campo === 'quantidadeVagas'
+        ? ajustarContribuicao({ ...atual, quantidadeVagas: valor })
+        : { ...atual, [campo]: valor }
+    ));
     limparErro(campo);
   }
 
@@ -168,7 +158,7 @@ function EditarCarona() {
   }
 
   function selecionarTipo(tipo) {
-    setForm((atual) => ({
+    setForm((atual) => ajustarContribuicao({
       ...atual,
       tipoVeiculo: tipo,
       quantidadeVagas: tipo === 'moto' ? 1 : Math.max(atual.quantidadeVagas, minimoVagas),
@@ -470,6 +460,28 @@ function Campo({ icon: Icon, label, value, onChange, erro, type = 'text', readOn
       {erro && <span className="editar-carona-erro-campo">{erro}</span>}
     </label>
   );
+}
+
+function ajustarContribuicao(formulario) {
+  if (!formulario.origemCoordenadas || !formulario.destinoCoordenadas) {
+    return formulario;
+  }
+
+  const maximo = contribuicaoMaxima(
+    calcularTetoContribuicao(
+      formulario.origemCoordenadas,
+      formulario.destinoCoordenadas,
+      formulario.quantidadeVagas,
+    ),
+  );
+
+  return {
+    ...formulario,
+    valorContribuicao: Math.min(
+      Number(formulario.valorContribuicao) || 0,
+      maximo,
+    ),
+  };
 }
 
 function toForm(carona) {
